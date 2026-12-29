@@ -140,6 +140,11 @@ replacePair('header: stray separator when role is blank', '17j-header-role');
 /* helpers for the patches above (appended, hoisted) */
 js = js + patch('17z-clean-helpers.js.txt');
 
+/* ---- 18. the "Add New Staff" button was a toast with no write behind it ---- */
+replacePair('Add New Staff: real save', '18a-staff-add');
+replacePair('Add New Staff: second entry point', '18b-create-staff');
+js = js + patch('18z-staff-helpers.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

@@ -1,0 +1,1 @@
+    case 'staff-add': toast('User created — invite email queued'); location.hash='#/administration/staff'; break;

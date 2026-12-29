@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 26
+   Patches applied: 28
    · cloud layer
    · server auth
    · sign-in note
@@ -21,6 +21,8 @@
    · dashboard subtitle fallback
    · profile sheet: demo persona and stats
    · header: stray separator when role is blank
+   · Add New Staff: real save
+   · Add New Staff: second entry point
    · store write
    · store save call
    · store load
@@ -12702,7 +12704,7 @@ async function handleActionCore(el){
     case 'create-cm': cneSubmit(el); break;
     case 'create-scm': toast('Work request created at APPROVE — waiting for Operations Manager'); location.hash='#/scm/pending'; break;
     case 'create-asset': toast('Asset registered'); location.hash='#/assets/list'; break;
-    case 'create-staff': toast('User created — invite email queued'); location.hash='#/administration/staff'; break;
+    case 'create-staff': sfaAddStaff(); break;
 
     case 'gs-add': STATE.gsNo = null; openGsSite(null); break;
     case 'gs-edit': STATE.gsNo = el.dataset.no; openGsSite(el.dataset.no); break;
@@ -13001,7 +13003,7 @@ async function handleActionCore(el){
       closeSheet(); toast('Password reset for '+el.dataset.u);
       break;
     }
-    case 'staff-add': toast('User created — invite email queued'); location.hash='#/administration/staff'; break;
+    case 'staff-add': sfaAddStaff(); break;
     case 'upload': toast('File validated — 0 rows rejected, 41 to import'); break;
     case 'export': toast('Export queued — CSV will download when ready'); break;
     case 'print': toast('Print / PDF preview opened'); break;
@@ -14199,4 +14201,78 @@ function importsRows(){
   const rows = (typeof RECENT_CHANGES !== 'undefined' && Array.isArray(RECENT_CHANGES)) ? [] : [];
   if (!rows.length) return '<tr><td colspan="7" class="muted" style="padding:14px 12px">No imports yet. Files you upload appear here.</td></tr>';
   return '';
+}
+
+/* ---------------- Add New Staff, actually ----------------
+ * The plugin's "Add" button only popped a toast ("User created — invite email
+ * queued") and navigated away; nothing was written. This reads the form, appends a
+ * real STAFF record and saves it to the workspace. */
+function sfaStaffField(label){
+  const want = String(label).toLowerCase();
+  const rows = [...document.querySelectorAll('#view .frow')];
+  for (const r of rows) {
+    const lab = r.querySelector('label');
+    if (!lab) continue;
+    const first = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+    if (first === want) return r.querySelector('input, select, textarea');
+  }
+  return null;
+}
+function sfaStaffValue(label){
+  const el = sfaStaffField(label);
+  if (!el) return '';
+  const v = String(el.value == null ? '' : el.value).trim();
+  return v === '--' ? '' : v;
+}
+function sfaTierFor(position){
+  const p = String(position || '').toLowerCase();
+  if (p === 'client') return 'Client';
+  if (p.indexOf('technician') >= 0 || p.indexOf('intern') >= 0) return 'Technician';
+  return 'Executive';
+}
+function sfaAddStaff(){
+  const name = sfaStaffValue('Name');
+  const username = sfaStaffValue('Username') || String(name).toLowerCase().replace(/[^a-z0-9]+/g, '.');
+  const email = sfaStaffValue('Email');
+  const missing = [];
+  if (!name) missing.push('Name');
+  if (!username) missing.push('Username');
+  if (!email) missing.push('Email');
+  if (missing.length) { toast('Please fill: ' + missing.join(', ')); return; }
+  if (STAFF.some(s => String(s.username).toLowerCase() === username.toLowerCase())) {
+    toast('That username is already on the register'); return;
+  }
+  const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
+  const position = sfaStaffValue('Position') === 'None' ? '' : sfaStaffValue('Position');
+  const row = {
+    name: name,
+    nick: sfaStaffValue('Nickname') || name.split(' ')[0],
+    username: username,
+    nric: sfaStaffValue('NRIC'),
+    userId: sfaStaffValue('User ID'),
+    site: site,
+    dept: sfaStaffValue('Department'),
+    position: position,
+    email: email,
+    contact: sfaStaffValue('Contact'),
+    emergency: sfaStaffValue('Emergency Contact'),
+    gender: sfaStaffValue('Gender'),
+    emp: sfaStaffValue('Employment') || 'Permanent',
+    status: sfaStaffValue('Status') || 'Active',
+    tier: sfaTierFor(position),
+    access: [site],
+    dateJoin: sfaStaffValue('Date Join') || new Date().toISOString().slice(0, 10),
+  };
+  STAFF.push(row);
+  if (Array.isArray(PM_TECHS) && PM_TECHS.indexOf(name) < 0) PM_TECHS.push(name);
+  toast('Staff added — ' + name);
+  (async () => {
+    try {
+      await storeSave();
+      toast('Saved — ' + name + ' is on the register');
+    } catch (e) {
+      toast('Could not save ' + name + ': ' + e.message);
+    }
+  })();
+  location.hash = '#/administration/staff';
 }

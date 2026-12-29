@@ -138,6 +138,26 @@ With `AUTH_MODE=access` there are no accounts to manage: Cloudflare Access decid
 in (email one-time code, Google, Microsoft, …) and `tools/users.mjs` is not used. The API
 refuses the password routes outright, and sign-out redirects to `/cdn-cgi/access/logout`.
 
+## What actually saves, and what was only a demo
+
+The plugin is a high-fidelity UI: some flows write to the workspace, others were built as
+clickable mockups. Verified by reading each handler and by testing in a browser:
+
+| Flow | Writes to R2? |
+| --- | --- |
+| Register an asset (Assets → New Asset → **Add**) | ✅ yes — the button stays disabled until required fields are filled |
+| New CM / work order (Corrective → New CM) | ✅ yes |
+| New PM (Preventive → New PM) | ✅ yes |
+| Work order execution: assign, checklist, complete, verify, confirm | ✅ yes |
+| **Add New Staff** (Administration → Add New Staff → Add) | ✅ fixed in this build — it used to show "User created" and save nothing |
+| Checklist template save, document status changes | ✅ yes |
+| WIR / WCR authoring: **Save draft**, **Publish**, **Add line item** | ❌ toast only |
+| Preventive **schedule** edit (Forecast / Schedule → Save) | ❌ toast only |
+| SCM work request, Import / Export, Print / PDF, report generation | ❌ toast only (the Staff screen's Import/Export button is disabled) |
+
+The `tools/seed.mjs` route is the reliable way to bulk-load staff; `Add New Staff` now works
+for one-offs.
+
 ## Starting from a clean sheet
 
 The app ships with a demo company inside it (9 staff, 27 work orders, 15 assets, documents,
