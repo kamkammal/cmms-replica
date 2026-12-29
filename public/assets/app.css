@@ -2342,3 +2342,33 @@ html, body {
   #mcube-app { position: static; height: auto; overflow: visible; }
   .topbar, .sidebar, .overlay, .toasts { display: none !important; }
 }
+
+/* ---- centered confirm dialog (staff delete) ---- */
+.sfa-modal-bg { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(14, 27, 44, .46); animation: sfaFade .16s ease; }
+.sfa-modal { width: min(440px, 94vw); background: #fff; border-radius: 14px; box-shadow: var(--sh-lg); overflow: hidden;
+  animation: sfaPop .18s cubic-bezier(.32, .72, 0, 1); }
+.sfa-modal-h { display: flex; align-items: center; gap: 10px; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+.sfa-modal-h h3 { font-size: 14px; font-weight: 700; }
+.sfa-modal-b { padding: 18px; }
+.sfa-modal-f { display: flex; gap: 10px; justify-content: flex-end; padding: 0 18px 18px; }
+@keyframes sfaFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sfaPop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---- multi-select dropdown (User System Site) ---- */
+.sfa-msel { position: relative; }
+.sfa-msel-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; background: #fff; }
+.sfa-msel-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfa-msel-txt.ph { color: var(--muted); }
+.sfa-msel-btn .i { transition: transform .18s; }
+.sfa-msel.open .sfa-msel-btn .i { transform: rotate(180deg); }
+.sfa-msel-pop { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60;
+  max-height: 264px; overflow-y: auto; padding: 6px; background: #fff; border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 18px 40px rgba(14, 27, 44, .16); }
+.sfa-msel.open .sfa-msel-pop { display: block; }
+.sfa-msel-opt { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 7px;
+  font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.sfa-msel-opt:hover { background: var(--surface-2); }
+.sfa-msel-opt .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; flex: none; }
+.sfa-msel-opt.on { background: var(--brand-soft); color: var(--brand-ink); font-weight: 650; }
+.sfa-msel-opt.on .dot { opacity: 1; color: var(--brand); }

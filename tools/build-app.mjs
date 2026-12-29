@@ -20,8 +20,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+/* fileURLToPath, not .pathname: on Windows .pathname starts with "/C:/" and
+ * every path built from it comes out as "C:\C:\..." */
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const pluginArg = args.indexOf('--plugin');
 const pluginDir = path.resolve(root, pluginArg >= 0 ? args[pluginArg + 1] : 'vendor/mcube-cmms-1.51.0');

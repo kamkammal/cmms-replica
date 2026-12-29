@@ -9507,7 +9507,7 @@ function newStaffForm(){
 
     <div class="card" style="margin-bottom:14px"><div class="card-b">
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:12px">${icon('users')}User System Site <span style="color:var(--bad)">*</span></div>
-      <div style="max-width:680px"><div class="chips sfa-sites" style="gap:6px">${SITES.map(x=>`<label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" data-sfa-site="${esc(x.code)}" style="margin:0">${esc(siteLabel(x.code))}</label>`).join('')}</div></div>
+      <div style="max-width:420px">${sfaSiteSelectHtml()}</div>
       <div class="hint muted" style="font-size:11px;margin-top:6px">Access is granted per System Site — tick every site this person works on.</div>
     </div></div>
 
@@ -14264,7 +14264,8 @@ function sfaAddStaff(){
   const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
   /* User System Site is a multi-select now: every ticked site goes into access[] */
   const ticked = [...document.querySelectorAll('#view input[data-sfa-site]')]
-    .filter(n => n.checked).map(n => n.dataset.sfaSite);
+    .filter(n => n.type === 'hidden' || n.checked).map(n => n.value || n.dataset.sfaSite)
+    .filter(Boolean);
   const position = sfaStaffValue('Position') === 'None' ? '' : sfaStaffValue('Position');
   const row = {
     name: name,
@@ -14300,7 +14301,7 @@ function sfaAddStaff(){
 }
 
 /* ---------------- NRIC live format + staff delete ----------------
- * NRIC is typed as 12 digits and shown as xxxxxx-xx-xxxx while typing, on the
+ * NRIC is typed as 12 digits and is shown as xxxxxx-xx-xxxx while typing, on the
  * Add New Staff form. The plugin only rendered a placeholder hint. */
 document.addEventListener('input', function (ev) {
   const el = ev.target;
@@ -14309,26 +14310,124 @@ document.addEventListener('input', function (ev) {
   if (!row) return;
   const lab = row.querySelector('label');
   if (!lab) return;
-  const name = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+  const name = (lab.innerText || '').split('\\n')[0].replace(/\\*/g, '').trim().toLowerCase();
   if (name !== 'nric') return;
-  const digits = String(el.value || '').replace(/\D/g, '').slice(0, 12);
+  const digits = String(el.value || '').replace(/\\D/g, '').slice(0, 12);
   const parts = [digits.slice(0, 6), digits.slice(6, 8), digits.slice(8, 12)].filter(p => p.length);
   const next = parts.join('-');
   if (next !== el.value) el.value = next;
 });
 
+/* ---------------- User System Site: dropdown that takes several sites ----------------
+ * A plain select cannot hold more than one value without a modifier key, and the
+ * plugin's "two entries" workaround meant the same person had to be added twice.
+ * This renders a select-shaped button; the open panel lists every site and each
+ * click toggles it. Selected sites are kept in sfaSitePick and mirrored into
+ * hidden inputs so sfaAddStaff() reads them exactly as before. */
+var sfaSitePick = [];
+var sfaSitePickHash = null;
+
+function sfaSiteLabelOf(code) {
+  try { return siteLabel(code); } catch (e) { return code; }
+}
+
+function sfaSiteSummary() {
+  return sfaSitePick.length ? sfaSitePick.join(', ') : 'Select User System Site';
+}
+
+/* repaint the control in place after a click, without re-rendering the page */
+function sfaSiteRender() {
+  const box = document.querySelector('#view .sfa-msel');
+  if (!box) return;
+  const txt = box.querySelector('.sfa-msel-txt');
+  if (txt) {
+    txt.textContent = sfaSiteSummary();
+    txt.classList.toggle('ph', !sfaSitePick.length);
+  }
+  [...box.querySelectorAll('.sfa-msel-opt')].forEach(n => {
+    n.classList.toggle('on', sfaSitePick.indexOf(n.dataset.site) >= 0);
+  });
+  const holder = box.querySelector('.sfa-msel-holder');
+  if (holder) holder.innerHTML = sfaSitePick.map(c => `<input type="hidden" data-sfa-site value="${esc(c)}">`).join('');
+}
+
+/* The page re-renders on unrelated clicks, which throws away the DOM — so the
+ * picks live in sfaSitePick and every fresh render is painted from it. Leaving
+ * the form is what clears it. */
+function sfaSiteSelectHtml() {
+  const h = location.hash || '';
+  if (h !== sfaSitePickHash) { sfaSitePickHash = h; sfaSitePick = []; }
+  const list = (typeof SITES !== 'undefined' ? SITES : []).map(x => {
+    const on = sfaSitePick.indexOf(x.code) >= 0 ? ' on' : '';
+    return `<div class="sfa-msel-opt${on}" data-site="${esc(x.code)}"><span class="dot"></span>${esc(sfaSiteLabelOf(x.code))}</div>`;
+  }).join('');
+  const hidden = sfaSitePick.map(c => `<input type="hidden" data-sfa-site value="${esc(c)}">`).join('');
+  return `<div class="sfa-msel">
+      <button type="button" class="inp sfa-msel-btn" data-sfa-msel-btn>
+        <span class="sfa-msel-txt${sfaSitePick.length ? '' : ' ph'}">${esc(sfaSiteSummary())}</span>
+        ${icon('down', 'i')}
+      </button>
+      <div class="sfa-msel-pop">${list}</div>
+      <div class="sfa-msel-holder">${hidden}</div>
+    </div>`;
+}
+
+document.addEventListener('click', function (ev) {
+  const t = ev.target;
+  if (!t || !t.closest) return;
+
+  /* close the dialog */
+  if (t.closest('[data-sfa-close]')) { sfaCloseModal(); return; }
+  if (t.classList && t.classList.contains('sfa-modal-bg')) { sfaCloseModal(); return; }
+
+  /* dropdown itself */
+  if (t.closest('[data-sfa-msel-btn]')) {
+    const box = t.closest('.sfa-msel');
+    if (box) box.classList.toggle('open');
+    return;
+  }
+  const opt = t.closest('.sfa-msel-opt');
+  if (opt && opt.dataset.site) {
+    const i = sfaSitePick.indexOf(opt.dataset.site);
+    if (i >= 0) sfaSitePick.splice(i, 1); else sfaSitePick.push(opt.dataset.site);
+    sfaSiteRender();
+    return;
+  }
+  document.querySelectorAll('#view .sfa-msel.open').forEach(n => n.classList.remove('open'));
+});
+
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape') { sfaCloseModal(); document.querySelectorAll('#view .sfa-msel.open').forEach(n => n.classList.remove('open')); }
+});
+
+/* ---------------- centred dialog ---------------- */
+function sfaOpenModal(title, body, foot) {
+  sfaCloseModal();
+  const bg = document.createElement('div');
+  bg.className = 'sfa-modal-bg';
+  bg.innerHTML = `<div class="sfa-modal" role="dialog" aria-modal="true">
+      <div class="sfa-modal-h"><h3>${esc(title)}</h3></div>
+      <div class="sfa-modal-b">${body}</div>
+      <div class="sfa-modal-f">${foot}</div>
+    </div>`;
+  document.body.appendChild(bg);
+  return bg;
+}
+
+function sfaCloseModal() {
+  document.querySelectorAll('.sfa-modal-bg').forEach(n => n.remove());
+}
+
 function sfaAskDeleteStaff(id){
   const s = spStaff(id);
   if (!s) { toast('That staff record no longer exists'); return; }
   const assigned = (typeof WOS !== 'undefined' ? WOS : []).filter(w => w.assign === s.name).length;
-  openSheet('Delete staff record', `
+  sfaOpenModal('Delete staff record', `
     <p class="muted" style="font-size:12.5px;margin-bottom:6px">This removes <b style="color:var(--ink)">${esc(s.name)}</b> (${esc(s.username)}) from Staff Records.</p>
     ${assigned ? `<div class="note note-warn" style="margin-bottom:10px">${assigned} work order${assigned === 1 ? ' has' : 's have'} them as the assignee. Those keep the name — reassign them first if you need to.</div>` : ''}
-    <p class="muted" style="font-size:12.5px">The record is removed from the register, not archived. You can add the person again later.</p>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
-      <button class="btn" data-act="closesheet">Cancel</button>
-      <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete-yes" data-u="${esc(s.userId || s.username)}">Delete</button>
-    </div>`);
+    <p class="muted" style="font-size:12.5px;margin:0">The record is removed from the register, not archived. You can add the person again later.</p>`,
+    `<button class="btn" data-sfa-close>Cancel</button>
+     <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete-yes" data-u="${esc(s.userId || s.username)}">Delete</button>`);
 }
 
 function sfaDeleteStaff(id){
@@ -14342,6 +14441,7 @@ function sfaDeleteStaff(id){
     const t = PM_TECHS.indexOf(name);
     if (t >= 0) PM_TECHS.splice(t, 1);
   }
+  sfaCloseModal();
   try { closeSheet(); } catch (e) {}
   toast('Removed ' + name);
   (async () => {
