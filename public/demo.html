@@ -16794,9 +16794,31 @@ function sfaAddStaff(){
   location.hash = '#/administration/staff';
 }
 
-/* ---------------- NRIC live format + staff delete ----------------
- * NRIC is typed as 12 digits and is shown as xxxxxx-xx-xxxx while typing, on the
- * Add New Staff form. The plugin only rendered a placeholder hint. */
+/* ---------------- NRIC live format ----------------
+ * Typing shows xxxxxx-xx-xxxx. The earlier version re-formatted on every
+ * keystroke, so backspacing a hyphen put it straight back and the field felt
+ * stuck. This version works on the digits only and lets deletions through:
+ * deleting a separator takes the digit in front of it, and the caret is kept
+ * where you were typing rather than jumping to the end. */
+function nricFormat(digits) {
+  let out = digits.slice(0, 6);
+  if (digits.length > 6) out += '-' + digits.slice(6, 8);
+  if (digits.length > 8) out += '-' + digits.slice(8, 12);
+  return out;
+}
+
+function nricCaretFor(str, digitIndex) {
+  if (digitIndex <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] >= '0' && str[i] <= '9') {
+      seen++;
+      if (seen === digitIndex) return i + 1;
+    }
+  }
+  return str.length;
+}
+
 document.addEventListener('input', function (ev) {
   const el = ev.target;
   if (!el || el.tagName !== 'INPUT' || !el.closest) return;
@@ -16804,12 +16826,30 @@ document.addEventListener('input', function (ev) {
   if (!row) return;
   const lab = row.querySelector('label');
   if (!lab) return;
-  const name = (lab.innerText || '').split('\\n')[0].replace(/\\*/g, '').trim().toLowerCase();
+  const name = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
   if (name !== 'nric') return;
-  const digits = String(el.value || '').replace(/\\D/g, '').slice(0, 12);
-  const parts = [digits.slice(0, 6), digits.slice(6, 8), digits.slice(8, 12)].filter(p => p.length);
-  const next = parts.join('-');
-  if (next !== el.value) el.value = next;
+
+  const deleting = String(ev.inputType || '').indexOf('delete') === 0;
+  const caret = el.selectionStart == null ? el.value.length : el.selectionStart;
+  let digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
+
+  let digits = el.value.replace(/\D/g, '').slice(0, 12);
+  const prev = el.dataset.nricDigits || '';
+
+  /* only a hyphen was removed — take the digit in front of it so Backspace
+   * always removes something you can see */
+  if (deleting && digits === prev && digits.length) {
+    digits = digits.slice(0, -1);
+    if (digitsBefore > digits.length) digitsBefore = digits.length;
+  }
+
+  const next = nricFormat(digits);
+  el.dataset.nricDigits = digits;
+  if (next === el.value) return;
+
+  el.value = next;
+  const pos = nricCaretFor(next, digitsBefore);
+  try { el.setSelectionRange(pos, pos); } catch (e) {}
 });
 
 /* ---------------- User System Site: dropdown that takes several sites ----------------
