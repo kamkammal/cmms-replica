@@ -1,0 +1,4 @@
+      toast('Staff details saved');
+      location.hash = '#/administration/staff/'+encodeURIComponent(s.userId);
+      render();
+      break;

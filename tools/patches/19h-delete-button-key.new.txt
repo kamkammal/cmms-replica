@@ -1,0 +1,2 @@
+<button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete" data-u="${esc(sfaKey)}">Delete staff</button>
+      <button class="btn btn-primary sp-save" data-act="sp-save" data-u="${esc(sfaKey)}">Save</button>

@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 28
+   Patches applied: 39
    · cloud layer
    · server auth
    · sign-in note
@@ -23,6 +23,17 @@
    · header: stray separator when role is blank
    · Add New Staff: real save
    · Add New Staff: second entry point
+   · Add New Staff: User ID starts empty
+   · Add New Staff: User System Site multi-select
+   · Add New Staff: multi-site hint
+   · Edit Staff: delete button
+   · Edit Staff: save actually persists
+   · Edit Staff: delete handlers
+   · Staff records: id fallback (helper)
+   · Staff records: id fallback (delete button)
+   · Staff records: id fallback (preview base)
+   · Staff records: id fallback (list rows)
+   · Staff records: id fallback (save route)
    · store write
    · store save call
    · store load
@@ -9076,7 +9087,7 @@ function staffRowsHtml(){
     return String(va).localeCompare(String(vb)) * sort.d;
   });
   if(!list.length) return `<tr><td colspan="${cols.size+2}"><div class="empty">No staff match that search.</div></td></tr>`;
-  return list.map((s,idx)=>`<tr data-href="#/administration/staff/${encodeURIComponent(s.userId)}">
+  return list.map((s,idx)=>`<tr data-href="#/administration/staff/${encodeURIComponent(s.userId || s.username)}">
     <td style="width:26px"><input type="checkbox" class="ckbox" data-act="staff-check"></td>
     <td class="muted" style="font-size:11px;width:22px">${idx+1}</td>
     ${STAFF_COLS.filter(c=>cols.has(c[0])).map(c=>`<td>${staffCell(c[0],s)}</td>`).join('')}
@@ -9197,6 +9208,7 @@ function spSelect(id, list, val, ph){
   return `<select class="inp" id="${id}">${ph?`<option value="">${esc(ph)}</option>`:''}${opts}</select>`;
 }
 function spEditBody(s){
+  const sfaKey = s.userId || s.username;
   const posList = [...new Set([...(typeof POSITIONS!=='undefined'?POSITIONS:['Engineer']).filter(x=>x!=='None'),
     ...STAFF.map(x=>x.position).filter(Boolean)])].sort().map(x=>[x,x]);
   const deptList = [...new Set([...(typeof DEPARTMENTS!=='undefined'?DEPARTMENTS:['Operation']),
@@ -9244,8 +9256,9 @@ function spEditBody(s){
         <div class="sp-form">${spRow('Contract End',`<input class="inp" id="sfEnd" type="date" value="${esc(s.contractEnd||'')}">`)}</div>
       </div>
     </div></div>
-    <div style="display:flex;justify-content:center;padding:18px 0 4px">
-      <button class="btn sp-save" data-act="sp-save" data-u="${esc(s.userId)}">Save</button>
+    <div style="display:flex;gap:10px;justify-content:center;padding:18px 0 4px">
+      <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete" data-u="${esc(sfaKey)}">Delete staff</button>
+      <button class="btn btn-primary sp-save" data-act="sp-save" data-u="${esc(sfaKey)}">Save</button>
     </div>`;
 }
 function spLogData(s){
@@ -9300,7 +9313,7 @@ function staffPreview(userId, view){
   const s = spStaff(userId);
   if(!s) return notFoundCard('Staff '+(userId||'')+' not found','#/administration/staff','Back to Staff Records');
   const v = view==='edit' ? 'edit' : view==='logs' ? 'logs' : 'preview';
-  const base = '#/administration/staff/'+encodeURIComponent(s.userId);
+  const base = '#/administration/staff/'+encodeURIComponent(s.userId || s.username);
   const sub = v==='edit' ? 'Edit Staff Information' : v==='logs' ? ('Logs for '+s.username) : 'Staff Information';
   const tail = v==='edit' ? 'Edit Staff' : v==='logs' ? 'Staff Detail Logs' : 'Preview';
   const bar = v==='preview'
@@ -9467,7 +9480,7 @@ function newStaffForm(){
       <div class="card"><div class="card-h"><h3>${icon('user')}Staff Information</h3></div><div class="card-b">
         ${f('Name',`<input class="inp" placeholder="">`,{req:true})}
         ${f('Username',`<input class="inp" placeholder="">`,{req:true})}
-        ${f('User ID',`<input class="inp mono" value="001">`,{req:true})}
+        ${f('User ID',`<input class="inp mono" value="" placeholder="e.g. HQ-010">`,{req:true})}
         ${f('Position',`<select class="inp"><option>None</option>${POSITIONS.filter(x=>x!=='None').map(x=>`<option>${esc(x)}</option>`).join('')}</select>`,{q:true})}
         ${f('Department',sel(DEPARTMENTS),{req:true})}
         ${f('Site',`<select class="inp"><option>--</option>${SITES.map(x=>`<option>${esc(siteLabel(x.code))}</option>`).join('')}</select>`,{req:true})}
@@ -9494,8 +9507,8 @@ function newStaffForm(){
 
     <div class="card" style="margin-bottom:14px"><div class="card-b">
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:12px">${icon('users')}User System Site <span style="color:var(--bad)">*</span></div>
-      <div style="max-width:420px"><select class="inp"><option>Select User System Site</option>${SITES.map(x=>`<option>${esc(siteLabel(x.code))}</option>`).join('')}</select></div>
-      <div class="hint muted" style="font-size:11px;margin-top:6px">Access is granted per System Site. A user covering two sites needs two entries.</div>
+      <div style="max-width:680px"><div class="chips sfa-sites" style="gap:6px">${SITES.map(x=>`<label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" data-sfa-site="${esc(x.code)}" style="margin:0">${esc(siteLabel(x.code))}</label>`).join('')}</div></div>
+      <div class="hint muted" style="font-size:11px;margin-top:6px">Access is granted per System Site — tick every site this person works on.</div>
     </div></div>
 
     <div class="card" style="margin-bottom:14px">
@@ -12986,10 +12999,16 @@ async function handleActionCore(el){
         status:g('sfStatus'), manager:g('sfManager'), dateJoin:g('sfJoin'),
         dateConfirm:g('sfConfirm'), contractEnd:g('sfEnd')});
       toast('Staff details saved');
-      location.hash = '#/administration/staff/'+encodeURIComponent(s.userId);
+      (async () => {
+        try { await storeSave(); toast('Saved — ' + name + "'s details updated"); }
+        catch (e) { toast('Could not save: ' + e.message); }
+      })();
+      location.hash = '#/administration/staff/'+encodeURIComponent(s.userId || s.username);
       render();
       break;
     }
+    case 'sp-delete': sfaAskDeleteStaff(el.dataset.u); break;
+    case 'sp-delete-yes': sfaDeleteStaff(el.dataset.u); break;
     case 'sp-reset-pw': openResetPw(el.dataset.u); break;
     case 'pw-show': {
       const inp = document.getElementById('spNewPw');
@@ -14243,6 +14262,9 @@ function sfaAddStaff(){
     toast('That username is already on the register'); return;
   }
   const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
+  /* User System Site is a multi-select now: every ticked site goes into access[] */
+  const ticked = [...document.querySelectorAll('#view input[data-sfa-site]')]
+    .filter(n => n.checked).map(n => n.dataset.sfaSite);
   const position = sfaStaffValue('Position') === 'None' ? '' : sfaStaffValue('Position');
   const row = {
     name: name,
@@ -14260,7 +14282,7 @@ function sfaAddStaff(){
     emp: sfaStaffValue('Employment') || 'Permanent',
     status: sfaStaffValue('Status') || 'Active',
     tier: sfaTierFor(position),
-    access: [site],
+    access: ticked.length ? ticked : [site],
     dateJoin: sfaStaffValue('Date Join') || new Date().toISOString().slice(0, 10),
   };
   STAFF.push(row);
@@ -14275,4 +14297,57 @@ function sfaAddStaff(){
     }
   })();
   location.hash = '#/administration/staff';
+}
+
+/* ---------------- NRIC live format + staff delete ----------------
+ * NRIC is typed as 12 digits and shown as xxxxxx-xx-xxxx while typing, on the
+ * Add New Staff form. The plugin only rendered a placeholder hint. */
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT' || !el.closest) return;
+  const row = el.closest('#view .frow');
+  if (!row) return;
+  const lab = row.querySelector('label');
+  if (!lab) return;
+  const name = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+  if (name !== 'nric') return;
+  const digits = String(el.value || '').replace(/\D/g, '').slice(0, 12);
+  const parts = [digits.slice(0, 6), digits.slice(6, 8), digits.slice(8, 12)].filter(p => p.length);
+  const next = parts.join('-');
+  if (next !== el.value) el.value = next;
+});
+
+function sfaAskDeleteStaff(id){
+  const s = spStaff(id);
+  if (!s) { toast('That staff record no longer exists'); return; }
+  const assigned = (typeof WOS !== 'undefined' ? WOS : []).filter(w => w.assign === s.name).length;
+  openSheet('Delete staff record', `
+    <p class="muted" style="font-size:12.5px;margin-bottom:6px">This removes <b style="color:var(--ink)">${esc(s.name)}</b> (${esc(s.username)}) from Staff Records.</p>
+    ${assigned ? `<div class="note note-warn" style="margin-bottom:10px">${assigned} work order${assigned === 1 ? ' has' : 's have'} them as the assignee. Those keep the name — reassign them first if you need to.</div>` : ''}
+    <p class="muted" style="font-size:12.5px">The record is removed from the register, not archived. You can add the person again later.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
+      <button class="btn" data-act="closesheet">Cancel</button>
+      <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete-yes" data-u="${esc(s.userId || s.username)}">Delete</button>
+    </div>`);
+}
+
+function sfaDeleteStaff(id){
+  const s = spStaff(id);
+  if (!s) { toast('That staff record no longer exists'); return; }
+  const idx = STAFF.indexOf(s);
+  if (idx < 0) { toast('Already removed'); return; }
+  const name = s.name;
+  STAFF.splice(idx, 1);
+  if (Array.isArray(PM_TECHS)) {
+    const t = PM_TECHS.indexOf(name);
+    if (t >= 0) PM_TECHS.splice(t, 1);
+  }
+  try { closeSheet(); } catch (e) {}
+  toast('Removed ' + name);
+  (async () => {
+    try { await storeSave(); toast('Saved — ' + name + ' removed'); }
+    catch (e) { toast('Could not save the removal: ' + e.message); }
+  })();
+  location.hash = '#/administration/staff';
+  render();
 }

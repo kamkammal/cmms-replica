@@ -1,0 +1,1 @@
+<div style="max-width:680px"><div class="chips sfa-sites" style="gap:6px">${SITES.map(x=>`<label class="chip" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" data-sfa-site="${esc(x.code)}" style="margin:0">${esc(siteLabel(x.code))}</label>`).join('')}</div></div>

@@ -1,0 +1,4 @@
+    <div style="display:flex;gap:10px;justify-content:center;padding:18px 0 4px">
+      <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete" data-u="${esc(s.userId)}">Delete staff</button>
+      <button class="btn btn-primary sp-save" data-act="sp-save" data-u="${esc(s.userId)}">Save</button>
+    </div>`;

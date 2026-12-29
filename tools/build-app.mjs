@@ -145,6 +145,20 @@ replacePair('Add New Staff: real save', '18a-staff-add');
 replacePair('Add New Staff: second entry point', '18b-create-staff');
 js = js + patch('18z-staff-helpers.js.txt');
 
+/* ---- 19. staff records: delete, live NRIC format, multi-site access, empty User ID ---- */
+replacePair('Add New Staff: User ID starts empty', '19a-user-id-empty');
+replacePair('Add New Staff: User System Site multi-select', '19b-multi-site');
+replacePair('Add New Staff: multi-site hint', '19c-site-hint');
+replacePair('Edit Staff: delete button', '19d-delete-button');
+replacePair('Edit Staff: save actually persists', '19e-sp-save-persists');
+replacePair('Edit Staff: delete handlers', '19f-delete-cases');
+replacePair('Staff records: id fallback (helper)', '19g-staff-key-helper');
+replacePair('Staff records: id fallback (delete button)', '19h-delete-button-key');
+replacePair('Staff records: id fallback (preview base)', '19i-preview-base-key');
+replacePair('Staff records: id fallback (list rows)', '19j-list-href-key');
+replacePair('Staff records: id fallback (save route)', '19k-save-hash-key');
+js = js + patch('19z-staff-edit-helpers.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

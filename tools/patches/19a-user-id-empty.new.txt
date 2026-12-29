@@ -1,0 +1,1 @@
+${f('User ID',`<input class="inp mono" value="" placeholder="e.g. HQ-010">`,{req:true})}

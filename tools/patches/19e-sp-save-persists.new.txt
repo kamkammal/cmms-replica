@@ -1,0 +1,8 @@
+      toast('Staff details saved');
+      (async () => {
+        try { await storeSave(); toast('Saved — ' + name + "'s details updated"); }
+        catch (e) { toast('Could not save: ' + e.message); }
+      })();
+      location.hash = '#/administration/staff/'+encodeURIComponent(s.userId);
+      render();
+      break;

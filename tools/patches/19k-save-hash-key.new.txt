@@ -1,0 +1,3 @@
+      location.hash = '#/administration/staff/'+encodeURIComponent(s.userId || s.username);
+      render();
+      break;

@@ -1,0 +1,1 @@
+  return list.map((s,idx)=>`<tr data-href="#/administration/staff/${encodeURIComponent(s.userId)}">

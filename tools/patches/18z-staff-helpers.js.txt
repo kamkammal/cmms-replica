@@ -39,6 +39,9 @@ function sfaAddStaff(){
     toast('That username is already on the register'); return;
   }
   const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
+  /* User System Site is a multi-select now: every ticked site goes into access[] */
+  const ticked = [...document.querySelectorAll('#view input[data-sfa-site]')]
+    .filter(n => n.checked).map(n => n.dataset.sfaSite);
   const position = sfaStaffValue('Position') === 'None' ? '' : sfaStaffValue('Position');
   const row = {
     name: name,
@@ -56,7 +59,7 @@ function sfaAddStaff(){
     emp: sfaStaffValue('Employment') || 'Permanent',
     status: sfaStaffValue('Status') || 'Active',
     tier: sfaTierFor(position),
-    access: [site],
+    access: ticked.length ? ticked : [site],
     dateJoin: sfaStaffValue('Date Join') || new Date().toISOString().slice(0, 10),
   };
   STAFF.push(row);

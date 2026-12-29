@@ -1,0 +1,3 @@
+    <div style="display:flex;justify-content:center;padding:18px 0 4px">
+      <button class="btn sp-save" data-act="sp-save" data-u="${esc(s.userId)}">Save</button>
+    </div>`;

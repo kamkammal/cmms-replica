@@ -1,0 +1,3 @@
+    case 'sp-delete': sfaAskDeleteStaff(el.dataset.u); break;
+    case 'sp-delete-yes': sfaDeleteStaff(el.dataset.u); break;
+    case 'sp-reset-pw': openResetPw(el.dataset.u); break;

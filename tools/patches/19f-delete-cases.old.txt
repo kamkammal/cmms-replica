@@ -1,0 +1,1 @@
+    case 'sp-reset-pw': openResetPw(el.dataset.u); break;

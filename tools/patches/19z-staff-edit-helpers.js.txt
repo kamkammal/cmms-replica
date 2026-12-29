@@ -1,0 +1,53 @@
+
+/* ---------------- NRIC live format + staff delete ----------------
+ * NRIC is typed as 12 digits and shown as xxxxxx-xx-xxxx while typing, on the
+ * Add New Staff form. The plugin only rendered a placeholder hint. */
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT' || !el.closest) return;
+  const row = el.closest('#view .frow');
+  if (!row) return;
+  const lab = row.querySelector('label');
+  if (!lab) return;
+  const name = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+  if (name !== 'nric') return;
+  const digits = String(el.value || '').replace(/\D/g, '').slice(0, 12);
+  const parts = [digits.slice(0, 6), digits.slice(6, 8), digits.slice(8, 12)].filter(p => p.length);
+  const next = parts.join('-');
+  if (next !== el.value) el.value = next;
+});
+
+function sfaAskDeleteStaff(id){
+  const s = spStaff(id);
+  if (!s) { toast('That staff record no longer exists'); return; }
+  const assigned = (typeof WOS !== 'undefined' ? WOS : []).filter(w => w.assign === s.name).length;
+  openSheet('Delete staff record', `
+    <p class="muted" style="font-size:12.5px;margin-bottom:6px">This removes <b style="color:var(--ink)">${esc(s.name)}</b> (${esc(s.username)}) from Staff Records.</p>
+    ${assigned ? `<div class="note note-warn" style="margin-bottom:10px">${assigned} work order${assigned === 1 ? ' has' : 's have'} them as the assignee. Those keep the name — reassign them first if you need to.</div>` : ''}
+    <p class="muted" style="font-size:12.5px">The record is removed from the register, not archived. You can add the person again later.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px">
+      <button class="btn" data-act="closesheet">Cancel</button>
+      <button class="btn" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="sp-delete-yes" data-u="${esc(s.userId || s.username)}">Delete</button>
+    </div>`);
+}
+
+function sfaDeleteStaff(id){
+  const s = spStaff(id);
+  if (!s) { toast('That staff record no longer exists'); return; }
+  const idx = STAFF.indexOf(s);
+  if (idx < 0) { toast('Already removed'); return; }
+  const name = s.name;
+  STAFF.splice(idx, 1);
+  if (Array.isArray(PM_TECHS)) {
+    const t = PM_TECHS.indexOf(name);
+    if (t >= 0) PM_TECHS.splice(t, 1);
+  }
+  try { closeSheet(); } catch (e) {}
+  toast('Removed ' + name);
+  (async () => {
+    try { await storeSave(); toast('Saved — ' + name + ' removed'); }
+    catch (e) { toast('Could not save the removal: ' + e.message); }
+  })();
+  location.hash = '#/administration/staff';
+  render();
+}
