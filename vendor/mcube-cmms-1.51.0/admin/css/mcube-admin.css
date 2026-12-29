@@ -1,0 +1,102 @@
+/**
+ * M-CUBE CMMS — WordPress admin framing.
+ *
+ * The app is a fixed, full-viewport screen: this file only removes the parts of
+ * wp-admin that would otherwise sit around it (admin bar, menu, footer, notices).
+ * Loaded after mcube.css so the app styles win.
+ */
+
+/* --- hide the admin chrome ------------------------------------------------ */
+html.wp-toolbar,
+body.mcube-app-page {
+	padding-top: 0 !important;
+	overflow: hidden;
+}
+
+body.mcube-app-page #wpadminbar,
+body.mcube-app-page #adminmenumain,
+body.mcube-app-page #adminmenuback,
+body.mcube-app-page #adminmenuwrap,
+body.mcube-app-page #wpfooter,
+body.mcube-app-page #screen-meta,
+body.mcube-app-page #screen-meta-links,
+body.mcube-app-page .update-nag,
+body.mcube-app-page .notice,
+body.mcube-app-page .updated,
+body.mcube-app-page .error,
+body.mcube-app-page #wpbody-content > .wrap > h1.wp-heading-inline,
+body.mcube-app-page #wpbody-content > .wrap > .page-title-action {
+	display: none !important;
+}
+
+/* --- let the app fill the frame ------------------------------------------ */
+body.mcube-app-page #wpcontent,
+body.mcube-app-page #wpbody,
+body.mcube-app-page #wpbody-content {
+	margin: 0 !important;
+	padding: 0 !important;
+	float: none;
+	width: auto;
+	height: 100%;
+	overflow: hidden;
+}
+
+body.mcube-app-page #wpbody-content > .wrap {
+	margin: 0;
+	padding: 0;
+	max-width: none;
+}
+
+/*
+ * The app is an overlay: `position:fixed; inset:0` means it covers the browser
+ * viewport no matter how wp-admin (or another plugin's styles) sizes the
+ * containers above it — a 500px-wide ancestor can no longer squeeze the app into
+ * a narrow column.
+ */
+#mcube-app {
+	position: fixed;
+	inset: 0;
+	/* Below any dialog the app appends to <body> (they must stay on top). */
+	z-index: 0;
+	width: auto;
+	height: auto;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--ink);
+	font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+#mcube-app .app {
+	height: 100%;
+}
+
+/* WordPress moves focus outlines around; keep the app's own look. */
+#mcube-app a:focus,
+#mcube-app button:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+/* --- the isolated frame ---------------------------------------------------- */
+/*
+ * The admin screen hosts the app in its own document so nothing from wp-admin,
+ * a theme or another plugin can reach the app's `.main` / `.page` / `.card`
+ * rules. The frame is pinned to the viewport, exactly like the app used to be.
+ */
+#mcube-frame {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	margin: 0;
+	padding: 0;
+	background: #eef2f7;
+	display: block;
+}
+
+body.mcube-app-page #wpbody-content {
+	min-height: 0;
+}

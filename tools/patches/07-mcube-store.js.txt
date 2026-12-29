@@ -1,0 +1,32 @@
+/* back to the demo data: mcubeStore.reset() in the console, or &mcube_reset=1 */
+window.mcubeStore = {
+  reset(){
+    if(CLOUD_ON && cloudUser){
+      return cloudFetch('/state', { method:'DELETE' }).then(res=>{
+        if(!res.ok) throw new Error(res.status === 403 ? 'Only an administrator can reset the shared workspace.' : 'The workspace could not be reset.');
+        try{ localStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_TAIL); }catch(e){}
+        location.reload();
+      }).catch(err=>{ toast(err.message || 'Could not reset the workspace'); });
+    }
+    try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+    location.reload();
+  },
+  save(){ return storeSave(); },
+  export(){ try{ return localStorage.getItem(STORE_KEY) || ''; }catch(e){ return ''; } },
+  load(json){
+    /* keep the local cache and push the same snapshot to the server */
+    try{ localStorage.setItem(STORE_KEY, json); }catch(e){}
+    try{
+      const p = JSON.parse(json);
+      if(p && p.d) cloudQueueSave({ d: p.d });
+    }catch(e){}
+    location.reload();
+  },
+  size(){ try{ return (localStorage.getItem(STORE_KEY)||'').length; }catch(e){ return -1; } },
+  /* what the R2 side is doing right now */
+  cloud(){
+    return { enabled:CLOUD_ON, signedIn:!!cloudUser, user:cloudUser && cloudUser.username,
+      version:cloudVersion, at:cloudAt, pending:cloudQueued ? Object.keys(cloudQueued) : [],
+      flush:()=>cloudSaveNow(), reload:()=>cloudHydrate().then(r=>{ if(r) location.reload(); return r; }) };
+  }
+};

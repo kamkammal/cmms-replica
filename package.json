@@ -1,0 +1,21 @@
+{
+  "name": "mcube-cmms-cloudflare",
+  "private": true,
+  "version": "1.51.0",
+  "description": "M-CUBE CMMS as a standalone Cloudflare site (Workers static assets + R2 storage)",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build-app.mjs",
+    "dev": "node dev/server.mjs",
+    "dev:watch": "node --watch dev/server.mjs",
+    "dev:reset": "node dev/server.mjs --reset",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev",
+    "users": "node tools/users.mjs",
+    "secret": "wrangler secret put SESSION_SECRET",
+    "check": "node tools/check.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.20.0"
+  }
+}

@@ -1,0 +1,18 @@
+    case 'auth-login': {
+      const u = (document.getElementById('authUser') || {}).value;
+      const pw = (document.getElementById('authPw') || {}).value;
+      const btn = document.querySelector('[data-act="auth-login"]');
+      if(btn) btn.disabled = true;
+      let res;
+      try{ res = await authSignIn(u, pw); }
+      finally{ if(btn) btn.disabled = false; }
+      if(!res || res.err){ authErrShow((res && res.err) || 'Sign-in failed.'); break; }
+      authErrShow('');
+      /* with a server session the shared workspace must be fetched before the app
+         paints, so reload and let boot() do it in the right order */
+      if(res.reload){ location.reload(); break; }
+      toast(res.temp ? 'Signed in with the temporary password — choose your own' : 'Signed in');
+      if(!location.hash || location.hash === '#/login') location.hash = '#/dashboard/overview';
+      render();
+      break;
+    }

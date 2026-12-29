@@ -1,0 +1,147 @@
+/* ---------------- Cloudflare backend ----------------
+   In the WordPress plugin everything lived in this browser: the state snapshot in
+   localStorage and attachment bytes in IndexedDB. The standalone build keeps the
+   payload shape exactly as it is (one gzipped delta snapshot) but stores it in R2
+   through /api, and the browser copy becomes a cache: the app still paints
+   instantly, and still works if the network blips.
+*/
+const CLOUD = (typeof window !== 'undefined' && window.MCUBE_CLOUD) || {};
+const CLOUD_ON = (CLOUD.mode || 'on') !== 'off';
+const CLOUD_API = (CLOUD.api || '/api').replace(/\/$/, '');
+let cloudVersion = 0;          /* version of the R2 snapshot this tab has seen */
+let cloudAt = 0;
+let cloudUser = null;          /* the signed-in account, as the Worker described it */
+let cloudTimer = null;
+let cloudSaving = false;
+let cloudQueued = null;        /* deltas waiting for the next push */
+let cloudRetry = 0;
+let cloudFileWarned = false;
+let cloudStaleNoted = 0;
+let cloudAuthMode = 'password';   /* 'password' | 'access' — set from /auth/me */
+let cloudMinPw = 8;               /* the server tells us how long a password must be */
+let cloudSigningOut = false;   /* stops the unload handlers re-caching after logout */
+
+function cloudPath(p){ return CLOUD_API + p; }
+async function cloudFetch(path, opts){
+  const o = Object.assign({ credentials:'same-origin', cache:'no-store' }, opts || {});
+  const res = await fetch(cloudPath(path), o);
+  if(res.status === 401) cloudSessionLost();
+  return res;
+}
+function cloudSessionLost(){
+  if(!cloudUser && !AUTH.user) return;
+  cloudUser = null;
+  AUTH.user = ''; AUTH.temp = false; AUTH.at = ''; AUTH.ghost = null;
+  try{ renderSignIn(); }catch(err){}
+}
+function cloudApplyUser(u){
+  cloudUser = u || null;
+  if(!u){ AUTH.user = ''; AUTH.temp = false; AUTH.ghost = null; return; }
+  AUTH.user = u.staff || u.username;
+  AUTH.temp = !!u.mustChange;
+  AUTH.at = new Date().toISOString();
+  /* accounts can exist without a row in the demo staff register, so carry the
+     display fields with the session instead of requiring one */
+  AUTH.ghost = { name:u.name || u.username, nick:'', username:AUTH.user, position:u.position || 'User',
+    dept:u.dept || 'CMMS', email:'', status:'Active', role:u.role || 'member' };
+  AUTH.pwd = {};                      /* passwords live on the server now */
+}
+async function cloudSession(){
+  if(!CLOUD_ON) return true;
+  try{
+    const res = await cloudFetch('/auth/me');
+    if(!res.ok){ cloudApplyUser(null); return false; }
+    const data = await res.json();
+    cloudAuthMode = (data && data.mode) || 'password';
+    cloudMinPw = Number(data && data.minPassword) || 8;
+    if(!data || !data.user){ cloudApplyUser(null); return false; }
+    cloudApplyUser(data.user);
+    return true;
+  }catch(err){ return false; }
+}
+async function cloudHydrate(){
+  if(!CLOUD_ON) return false;
+  try{
+    const res = await cloudFetch('/state');
+    if(!res.ok) return false;
+    const data = await res.json();
+    cloudVersion = Number(data.version) || 0;
+    cloudAt = Number(data.at) || 0;
+    const d = (data.d && typeof data.d === 'object') ? data.d : {};
+    delete d.AUTH;                    /* who is signed in is per-browser, never shared */
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({ v:STORE_VERSION, at:cloudAt || Date.now(), enc:'json', d }));
+    }catch(err){}
+    return true;
+  }catch(err){ return false; }
+}
+function cloudDelta(payload){
+  const d = (payload && payload.d && typeof payload.d === 'object') ? payload.d : {};
+  const out = {};
+  for(const k in d){ if(k !== 'AUTH' && typeof d[k] === 'string') out[k] = d[k]; }
+  return out;
+}
+function cloudQueueSave(payload){
+  if(!CLOUD_ON || !cloudUser || cloudSigningOut) return;
+  const d = cloudDelta(payload);
+  if(!Object.keys(d).length) return;
+  cloudQueued = Object.assign(cloudQueued || {}, d);
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudSaveNow, 900);
+}
+async function cloudSaveNow(){
+  if(!CLOUD_ON || !cloudUser) return true;
+  const d = cloudQueued;
+  if(!d) return true;
+  cloudQueued = null;
+  if(cloudSaving){ cloudQueued = Object.assign(d, cloudQueued || {}); return true; }
+  cloudSaving = true;
+  let ok = false;
+  try{
+    const res = await cloudFetch('/state', { method:'PUT', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ baseVersion: cloudVersion, at: Date.now(), d }) });
+    if(res.ok){
+      const data = await res.json().catch(()=>({}));
+      cloudVersion = Number(data.version) || cloudVersion;
+      cloudAt = Number(data.at) || Date.now();
+      cloudRetry = 0;
+      ok = true;
+      if(data.stale) cloudNoteStale();
+    }else if(res.status >= 500 || res.status === 429){
+      cloudQueued = Object.assign(d, cloudQueued || {});
+      cloudScheduleRetry();
+    }
+  }catch(err){
+    cloudQueued = Object.assign(d, cloudQueued || {});
+    cloudScheduleRetry();
+  }
+  cloudSaving = false;
+  return ok;
+}
+function cloudScheduleRetry(){
+  cloudRetry = Math.min(cloudRetry + 1, 5);
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudSaveNow, 2000 * Math.pow(2, cloudRetry));
+}
+function cloudNoteStale(){
+  const now = Date.now();
+  if(now - cloudStaleNoted < 120000) return;
+  cloudStaleNoted = now;
+  try{ toast('Someone else saved into this workspace — reload to pick up their changes'); }catch(err){}
+}
+function cloudFileWarn(){
+  if(cloudFileWarned) return;
+  cloudFileWarned = true;
+  try{ toast('Attachment kept in this browser only — it could not be uploaded to the server'); }catch(err){}
+}
+/* last chance to get a queued change out of the tab */
+window.addEventListener('pagehide', ()=>{
+  if(!CLOUD_ON || !cloudUser || !cloudQueued || cloudSigningOut) return;
+  try{
+    fetch(cloudPath('/state'), { method:'PUT', keepalive:true, credentials:'same-origin',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ baseVersion: cloudVersion, at: Date.now(), d: cloudQueued }) });
+    cloudQueued = null;
+  }catch(err){}
+});
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') cloudSaveNow(); });

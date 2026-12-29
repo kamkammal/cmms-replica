@@ -1,0 +1,9 @@
+async function handleAction(el){
+  /* every click that touches a work order is bracketed by a snapshot, so the log
+     page reports exactly what that click changed — whichever page it came from.
+     (Async because the sign-in and password actions now call the Worker.) */
+  const lg = pmLogBegin(el.dataset.act, el);
+  try { await handleActionCore(el); }
+  finally { pmLogEnd(lg); }
+}
+async function handleActionCore(el){

@@ -1,0 +1,12 @@
+    case 'up-pw-save': {
+      const o = (document.getElementById('upOld') || {}).value;
+      const n = (document.getElementById('upNew') || {}).value;
+      const c = (document.getElementById('upNew2') || {}).value;
+      const res = await authChangePw(o, n, c);
+      const err = document.getElementById('upPwErr');
+      if(!res || res.err){ if(err){ err.textContent = (res && res.err) || 'The password could not be changed.'; err.classList.add('on'); } break; }
+      if(err){ err.textContent = ''; err.classList.remove('on'); }
+      UPROF.tab = 'profile';
+      renderKeepScroll(); toast('Password updated');
+      break;
+    }

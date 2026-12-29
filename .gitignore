@@ -1,0 +1,9 @@
+# local dev storage (the disk stand-in for R2) and its session secret
+.devdata/
+# wrangler
+.wrangler/
+node_modules/
+npm-debug.log*
+*.log
+# screenshots from the browser suite
+/tmp/shot-*.png

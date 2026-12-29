@@ -1,0 +1,5 @@
+    <div class="auth-note">${cloudAuthMode === 'access'
+      ? 'This workspace signs you in through <b>Cloudflare Access</b>. If you can read this card, your Access session has ended — reload the page to sign in again.'
+      : (CLOUD_ON
+        ? 'Accounts are issued by your CMMS administrator. A new account starts on a <b>temporary password</b>; you will be asked to choose your own before the app opens.'
+        : 'Demo build (no server): any staff username with <b>' + esc(AUTH_TEMP_PW) + '</b>.')}</div>

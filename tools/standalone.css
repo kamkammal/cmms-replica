@@ -1,0 +1,43 @@
+/**
+ * M-CUBE CMMS — standalone shell.
+ *
+ * In WordPress this job belonged to mcube-admin.css (hide the admin bar, pin the
+ * app over the viewport). A standalone document needs none of that: only the
+ * full-viewport pin, plus print rules so an Asset Label or a PM report printed
+ * from the app does not carry the sidebar.
+ */
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg, #eef2f7);
+}
+
+#mcube-app {
+  position: fixed;
+  inset: 0;
+  z-index: 0;              /* app dialogs appended to <body> must stay on top */
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  background: var(--bg, #eef2f7);
+  color: var(--ink, #0e1b2c);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#mcube-app .app { height: 100%; }
+
+/* the app supplies its own focus styling; do not let a browser default re-add it */
+#mcube-app a:focus,
+#mcube-app button:focus { box-shadow: none; outline: none; }
+
+/* let the app own scrolling on touch devices instead of rubber-banding the page */
+#mcube-app .main { overscroll-behavior: contain; }
+
+@media print {
+  html, body { overflow: visible; background: #fff; }
+  #mcube-app { position: static; height: auto; overflow: visible; }
+  .topbar, .sidebar, .overlay, .toasts { display: none !important; }
+}

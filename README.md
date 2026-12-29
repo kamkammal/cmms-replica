@@ -1,0 +1,286 @@
+# M-CUBE CMMS — standalone Cloudflare site
+
+The WordPress plugin `mcube-cmms` 1.51.0 turned into a standalone site that runs on
+**Cloudflare Workers** with **R2** as its storage. No WordPress, no PHP, no browser-only
+data: everyone who signs in works on the same shared workspace, and the workspace lives
+in an R2 bucket.
+
+```
+                    ┌──────────────────────────────────────────────┐
+   browser  ──────► │  Worker (src/index.js)                       │
+                    │                                              │
+   /            ───► │  static assets  → public/index.html          │
+   /assets/*    ───► │                   public/assets/app.js|css   │
+                    │                                              │
+   /api/auth/*  ───► │  auth.js   PBKDF2 + signed session cookie    │──┐
+   /api/state   ───► │  state.js  delta merge, ETag-guarded writes  │──┤   R2 bucket
+   /api/files/* ───► │  files.js  attachment bytes, ranged reads    │──┘  (STATE_BUCKET)
+                    └──────────────────────────────────────────────┘
+```
+
+## What actually changed
+
+The plugin was **not** a WordPress app with PHP storage — it was a 848 KB single-file
+browser app (`admin/js/mcube.js`) that WordPress merely hosted, and the PHP only did
+plumbing (admin menu, full-screen iframe, `[mcube_cmms]` shortcode). So the port is
+narrow and deliberate:
+
+| In the plugin | On this site |
+| --- | --- |
+| WordPress admin menu / iframe / shortcode | one static document (`public/index.html`) |
+| Data in `localStorage` (`mcube-cmms:state:v1`, gzipped deltas) | same payload, stored as `workspaces/default/state.json.gz` in R2; the browser copy is only a cache |
+| Attachment bytes in the browser's IndexedDB | R2 (`workspaces/default/files/<id>`), with IndexedDB kept as a local cache so previews stay instant |
+| "Login" in the browser: hard-coded temp password, hash in the data blob | server-side accounts in R2, PBKDF2-SHA256, HttpOnly signed session cookie, forced password change, session invalidation on password change |
+| `&mcube_reset=1` clears this browser | `DELETE /api/state` (admin only) clears the shared workspace |
+| `mcubeStore.export()/load()` in the console | still there, and now pushes to / pulls from the server |
+
+The app itself is untouched apart from the seams listed above — **13 surgical patches**,
+all in `tools/patches/`, applied by `tools/build-app.mjs`, which fails loudly if a future
+plugin release moves one of those seams.
+
+## Quick start (local)
+
+```bash
+npm install          # only needed for `wrangler` (dev server has no dependencies)
+npm run dev          # http://localhost:8787  — runs the real Worker against a disk R2
+```
+
+`npm run dev` imports `src/index.js` and hands it a fake `env`: an R2 stand-in in
+`.devdata/r2/`, the files in `public/`, and a generated `SESSION_SECRET`. Same router,
+same auth, same merge code that deploys — nothing is re-implemented for development.
+
+Sign in with `admin` / `M-Cube@2026` (dev seeds it without the forced password change).
+`npm run dev:reset` wipes the local bucket and starts clean.
+
+## Deploy
+
+New to Cloudflare? Follow **`DEPLOY.md`** instead — it is the same thing in plain words,
+with the checks to run at each step.
+
+```bash
+# 1. a bucket (skip if you already made one — just put its name in wrangler.jsonc)
+npx wrangler r2 bucket create mcube-cmms
+
+# 2. secrets — SESSION_SECRET is required, the app refuses sessions without it
+openssl rand -base64 32 | npx wrangler secret put SESSION_SECRET
+npx wrangler secret put ADMIN_PASSWORD            # the first administrator's password
+
+# 3. ship
+npm run deploy                                     # → https://mcube-cmms.<subdomain>.workers.dev
+```
+
+Then the first sign-in is `admin` + the `ADMIN_PASSWORD` you set, and the app
+**forces a password change** before it opens (`ADMIN_MUST_CHANGE`, default on).
+Rename or re-point the workspace with `WORKSPACE_ID` in `wrangler.jsonc`.
+
+`wrangler.jsonc` uses `"run_worker_first": ["/", "/api/*"]`, which needs **wrangler ≥ 4.20**
+(it keeps `/assets/*` on the free asset path while still running the Worker for the shell —
+that is what puts the CSP on the HTML). On an older wrangler use `"run_worker_first": true`.
+
+Optional custom domain: **Workers → your Worker → Settings → Domains & Routes → Add
+custom domain** (`cmms.yourcompany.com`). No DNS or certificate work beyond that.
+
+Verify the deployment end to end, from anywhere:
+
+```bash
+node tools/smoke.mjs --url https://cmms.yourcompany.com --username admin --password '...'
+```
+
+### Configuration (`wrangler.jsonc` → `vars` / secrets)
+
+| Name | Kind | Default | Purpose |
+| --- | --- | --- | --- |
+| `STATE_BUCKET` | R2 binding | `mcube-cmms` | everything the site stores |
+| `SESSION_SECRET` | secret | — | **required**; signs session cookies |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | var / secret | `admin` / — | seeds the first administrator |
+| `ADMIN_STAFF` | var | `weiming.tan` | which STAFF row the admin appears as |
+| `ADMIN_MUST_CHANGE` | var | `1` | force a password change on first sign-in |
+| `WORKSPACE_ID` | var | `default` | R2 prefix, for more than one workspace |
+| `PBKDF2_ITERATIONS` | var | `10000` | password hashing cost — see the CPU budget below |
+| `AUTH_MODE` | var | `password` | `password` (accounts in R2) or `access` (Cloudflare Access) |
+| `ADMIN_EMAILS` | var | — | Access mode: emails that get admin powers |
+| `STAFF_MAP` | var | — | Access mode: `email=staff.username` pairs, so names map to the register |
+
+## Accounts
+
+With `AUTH_MODE=password` (the default), accounts are rows in `auth/users.json` in R2,
+managed over the admin API. The CLI is a
+thin client for it, so it works against local dev and production alike:
+
+```bash
+node tools/users.mjs list
+node tools/users.mjs add --username suresh.k --name "Suresh Kumar" --staff suresh.k --password 'Welcome@2026!'
+node tools/users.mjs reset --username suresh.k --password 'Another@2026!'
+node tools/users.mjs disable --username suresh.k
+
+# production
+node tools/users.mjs --url https://cmms.yourcompany.com --admin admin --admin-password '...' list
+```
+
+Passwords (temporary ones included) must satisfy the policy: 12+ characters with mixed case
+and a digit while `PBKDF2_ITERATIONS` is below 50 000, 8+ above it.
+
+`--staff` maps an account to the username in the app's own **Administration → Staff**
+register, so the header, profile and "reported by" fields show that person. An account
+with no matching staff row still works: the Worker returns the display name with the
+session and the app uses it directly.
+
+Two roles: `admin` (can reset the shared workspace, manage accounts) and `member`.
+Both read and write the same workspace — that is what "one shared workspace" means here.
+
+With `AUTH_MODE=access` there are no accounts to manage: Cloudflare Access decides who gets
+in (email one-time code, Google, Microsoft, …) and `tools/users.mjs` is not used. The API
+refuses the password routes outright, and sign-out redirects to `/cdn-cgi/access/logout`.
+
+## How storage works
+
+The plugin already stored the app as a map of *changed containers* — `ASSETS`, `PM_ROWS`,
+`WOS`, … each a JSON string, holding only what differs from the shipped demo data. That
+shape is a natural fit for object storage, so it was kept exactly and only the storage
+underneath changed:
+
+```
+workspaces/default/state.json.gz      { version, at, updatedBy, d:{container:json}, meta:{} }
+workspaces/default/files/<id>         attachment bytes (content-type preserved)
+auth/users.json                       accounts (PBKDF2 hashes, roles, epochs)
+```
+
+A write is a **merge, not a replacement**: the client sends the containers it changed
+plus the version it last saw; the Worker merges them into the stored snapshot under a
+conditional put (`onlyIf.etagMatches`), retries on a racing writer, and reports back
+whether the caller was stale.
+
+* Two people editing **different screens** at once: both changes survive.
+* Two people editing the **same container** at once: last write wins for that container,
+  and the client shows a "reload to pick up their changes" notice.
+* The version counter, `updatedBy` and per-container `meta` give you an audit trail in R2.
+
+Sync is debounced (900 ms), retried with backoff, and flushed on tab hide/unload with
+`keepalive` so a change made a second before closing the laptop is not lost. If the
+network drops the app keeps working against its local cache and pushes when it returns.
+
+`AUTH` (who is signed in) is stripped on the way out and never applied from the server:
+a session belongs to a browser, not to a workspace. Nothing is cached locally while
+signed out, so "log out" on a shared machine really does leave nothing behind.
+
+## Security notes
+
+* Passwords: PBKDF2-SHA256, per-user random salt, constant-time compare, cost configurable
+  per user. Nothing password-shaped is stored in the browser or in the workspace snapshot.
+* Sessions: HMAC-SHA256 signed cookie, `HttpOnly`, `SameSite=Lax`, `Secure` on https,
+  12-hour expiry, and a per-user `epoch` that is bumped on password change / disable so
+  old cookies die immediately (verified in the test suite).
+* Sign-in throttling: 10 failures per IP per minute, successes do not count. Per-isolate
+  and best effort by design — for a real deployment put **Cloudflare Rate Limiting** (or
+  WAF) rules in front of `/api/auth/login`, and consider **Cloudflare Access** on top so
+  the whole site is behind your identity provider.
+* The HTML response carries a strict CSP (`script-src 'self'`, `connect-src 'self'`,
+  `object-src 'none'`), which is why the app's configuration lives in
+  `public/assets/config.js` instead of an inline script.
+* **The CPU budget decides the hashing cost.** Measured: 150 000 PBKDF2 iterations ≈ 33 ms
+  of CPU; 10 000 ≈ 2.3 ms. Workers Free allows 10 ms per request, so the default is
+  **10 000** — which is why the password policy automatically demands **12+ characters**
+  below 50 000 iterations. On Workers Paid, set `PBKDF2_ITERATIONS=150000` and the minimum
+  length drops back to 8; nothing else changes.
+* **`AUTH_MODE=access`** hands sign-in to Cloudflare Access (Zero Trust, free for 50 users,
+  needs a domain on the account). The Worker then trusts the verified
+  `Cf-Access-Authenticated-User-Email` header, stores no passwords and burns no hashing CPU.
+  Roles come from `ADMIN_EMAILS`; `STAFF_MAP` ties an email to a staff-register row.
+  Keep `AUTH_MODE=password` if Access is ever removed — otherwise nothing gates the site.
+* Don't deploy `public/demo.html` publicly if the demo entrance would confuse your team;
+  it is a server-less demo of the same bundle (demo data only, no real workspace).
+
+## Operations
+
+```bash
+# back up the workspace (the whole shared dataset is one object)
+npx wrangler r2 object get mcube-cmms/workspaces/default/state.json.gz --file backup-$(date +%F).json.gz
+
+# restore
+npx wrangler r2 object put mcube-cmms/workspaces/default/state.json.gz --file backup-2026-12-29.json.gz
+
+# list attachments (prefix listing; the admin API also exposes GET /api/admin/files)
+npx wrangler r2 object list mcube-cmms --prefix workspaces/default/files/
+```
+
+Cost profile for a small team is dominated by request count, not storage: a busy day of
+editing is a few thousand R2 Class A writes and a few reads per page load, i.e. cents.
+
+Housekeeping worth knowing: deleting a work order deletes its attachments through the API,
+but attachments orphaned by a crash stay in the bucket — `GET /api/admin/files` lists them
+for a periodic sweep. Uploads go straight through the Worker, so a single attachment is
+capped by the Worker request limit (100 MB on Free/Pro).
+
+## Testing
+
+```bash
+npm run check                       # syntax gate (app.js as a classic script + Worker modules)
+node tools/smoke.mjs                # API smoke test: auth, session, state, attachments, ranges
+python3 tests/e2e.py                # browser suite (needs: pip install playwright && playwright install chromium)
+```
+
+`tests/e2e.py` drives a real Chromium against a running dev server: the sign-in gate,
+an anonymous API call being refused, a UI change landing in R2, the app re-hydrating with
+`localStorage` wiped, a deep link, account creation, the forced password change, and
+the workspace being shared between two browsers. 23 checks, re-runnable against the same
+workspace (it creates a uniquely named staff account each run).
+
+## Upgrading when M-CUBE ships a new plugin version
+
+```bash
+cp -r /path/to/mcube-cmms-1.52.0 vendor/
+node tools/build-app.mjs --plugin vendor/mcube-cmms-1.52.0
+npm run check
+```
+
+The build applies every patch by exact anchor and **aborts** if a seam has moved, naming
+the patch that failed — so a new plugin release cannot silently produce a half-ported app.
+Then read the new `readme.txt` changelog and check whether anything moved between the app
+and its storage (`STORE_KEY`, `attPut`, `authSignIn`).
+
+## Repository layout
+
+```
+src/index.js        Worker entry: routing, security headers, asset serving
+src/auth.js         accounts, PBKDF2, session cookies, admin user API
+src/state.js        the R2 workspace snapshot: merge, ETag retries, reset
+src/files.js        attachment storage with ranged reads
+src/util.js         json/gzip/cookie/base64 helpers
+
+public/index.html   the app shell (generated from the plugin's templates/app.php)
+public/assets/      app.js (patched bundle), app.css, config.js, favicon.svg
+public/demo.html    the same bundle with no server, for offline demos
+
+dev/server.mjs      local dev server: real Worker + disk-backed R2 stand-in
+tools/build-app.mjs the port: 13 asserted patches, vendor → public
+tools/patches/      the patches themselves (small, reviewable, diffable)
+tools/users.mjs     account CLI
+tools/smoke.mjs     post-deploy API smoke test
+tests/e2e.py        browser end-to-end suite
+vendor/             the original plugin, untouched, as the build input
+```
+
+## Notes on the original plugin
+
+Found while porting; none of it changes behaviour, all of it is worth knowing:
+
+* The bundle declares `function refreshWo()` **twice** (lines 11275 and 11691). Legal in a
+  classic `<script>` — the second wins — but it means the file cannot be parsed as an ES
+  module, which is why the build validates it with `new Function(...)` rather than
+  `node --check`.
+* "Login" was theatre: `AUTH_TEMP_PW = 'Temp@2026'` was hard-coded, and "the hash" was
+  `btoa('mcube|' + password)`. Fine for a clickable mockup, not for a site on the internet.
+* Data was per browser profile, so two people never saw each other's work orders — the one
+  thing a CMMS cannot afford. R2 plus accounts fixes that; per-record concurrency is still
+  whole-container last-write-wins, which is the honest limit of using object storage here.
+* The app's own sidebar still prints its internal build (`M-CUBE CMMS - v1.40.0`); that
+  string belongs to the bundle, not to this port.
+
+### If you later need more than object storage
+
+R2 is excellent for the snapshot and the files, and awkward for anything record-level:
+no transactions, no queries, no per-record locking, and every save rewrites the containers
+that changed. When you outgrow it — per-asset concurrency, dashboards over SQL, server-side
+search — the seam is already isolated in `src/state.js`: keep the same API shape and move
+`d` into **D1** (one row per container, or normalised tables) while attachments stay in R2.
+The client would not need to change.

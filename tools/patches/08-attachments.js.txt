@@ -1,0 +1,42 @@
+/* Attachments are cached in this browser's IndexedDB *and* streamed to R2, so a
+   file uploaded by one user opens for everyone on the workspace. The cache keeps
+   previews instant; R2 is what makes them shareable. */
+async function attPut(id,blob){
+  let cached = true;
+  try{ await attTransaction('readwrite',store=>store.put(blob,id)); }catch(err){ cached = false; }
+  if(!CLOUD_ON){
+    if(!cached) throw new Error('Browser storage is unavailable');
+    return true;
+  }
+  try{
+    const res = await cloudFetch('/files/' + encodeURIComponent(id), {
+      method:'PUT',
+      headers:{ 'Content-Type': blob.type || 'application/octet-stream' },
+      body: blob });
+    if(!res.ok) throw new Error('upload failed (' + res.status + ')');
+    return true;
+  }catch(err){
+    if(!cached) throw new Error('The attachment could not be stored');
+    cloudFileWarn();          /* kept locally; the team simply cannot open it yet */
+    return true;
+  }
+}
+async function attGet(id){
+  let blob = null;
+  try{ blob = await attTransaction('readonly',store=>store.get(id)); }catch(err){}
+  if(blob) return blob;
+  if(!CLOUD_ON) return null;
+  try{
+    const res = await cloudFetch('/files/' + encodeURIComponent(id));
+    if(!res.ok) return null;
+    blob = await res.blob();
+    try{ await attTransaction('readwrite',store=>store.put(blob,id)); }catch(err){}
+    return blob;
+  }catch(err){ return null; }
+}
+async function attRemove(id){
+  try{ await attTransaction('readwrite',store=>store.delete(id)); }catch(err){}
+  if(!CLOUD_ON) return true;
+  try{ await cloudFetch('/files/' + encodeURIComponent(id), { method:'DELETE' }); }catch(err){}
+  return true;
+}

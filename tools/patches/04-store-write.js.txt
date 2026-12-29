@@ -1,0 +1,15 @@
+function storeWrite(payload, delta){
+  /* The browser copy is the cache; the shared copy in R2 is the source of truth.
+     `payload` is the localStorage form (which may be gzipped base64), while R2
+     always takes the plain delta map, so only `delta` is sent.
+
+     Nothing is written while signed out: a signed-out or anonymous browser must
+     not accumulate a workspace cache, which is also what makes "log out" mean
+     something on a shared machine. */
+  if(cloudSigningOut) return true;
+  if(CLOUD_ON && !cloudUser) return true;
+  let ok = false;
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(payload)); ok = true; }catch(e){}
+  try{ if(delta) cloudQueueSave({ d: delta }); }catch(e){}
+  return ok || CLOUD_ON;
+}

@@ -1,0 +1,10 @@
+async function storeLoad(){
+  if(CLOUD_ON){
+    /* no session, no data: the sign-in gate takes over */
+    const signedIn = await cloudSession();
+    if(!signedIn) return false;
+    /* pull the shared snapshot into the cache so the code below runs unchanged */
+    await cloudHydrate();
+  }
+  let raw=null;
+  try{ raw = localStorage.getItem(STORE_KEY); }catch(e){ return false; }

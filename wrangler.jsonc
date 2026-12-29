@@ -1,0 +1,64 @@
+{
+  // M-CUBE CMMS — standalone Cloudflare site.
+  //   One Worker serves the app (static assets) and the R2-backed API.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mcube-cmms",
+  "main": "src/index.js",
+  "compatibility_date": "2025-10-08",
+
+  // the app itself: index.html, assets/app.js, assets/app.css, demo.html
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+
+    // Only these invoke the Worker first (needs wrangler >= 4.20.0):
+    //  • "/"         → the app shell must go through the Worker so it carries the CSP
+    //                  and security headers (deep links are hash routes, so the path is
+    //                  always "/" — e.g. https://site/#/assets/list)
+    //  • "/api/*"    → the API
+    // Everything else (/assets/app.js, /assets/app.css, /demo.html) is served straight
+    // from the asset layer, which is free and needs no Worker invocation.
+    // On older wrangler, replace this array with: "run_worker_first": true
+    "run_worker_first": ["/", "/api/*"]
+  },
+
+  // ONE bucket, two prefixes: workspaces/<id>/state.json.gz and /files/<id>.
+  // Already made a bucket in the dashboard? Put its exact name here and deploy.
+  // (No preview_bucket_name: `npm run dev` needs no second bucket.)
+  "r2_buckets": [
+    {
+      "binding": "STATE_BUCKET",
+      "bucket_name": "cmms-replica-storage-r2"
+    }
+  ],
+
+  "vars": {
+    // ── sign-in ───────────────────────────────────────────────────────────────
+    // "password" = accounts in R2 hashed by the Worker (default, works on Free)
+    // "access"   = Cloudflare Access does the sign-in (no hashing at all; needs a
+    //              domain on the account; free for up to 50 users)
+    "AUTH_MODE": "password",
+
+    // password mode: the seed administrator. Set the password with:
+    //   npx wrangler secret put ADMIN_PASSWORD
+    "ADMIN_USERNAME": "admin",
+    "ADMIN_STAFF": "weiming.tan",
+    "ADMIN_NAME": "Workspace Administrator",
+    "ADMIN_MUST_CHANGE": "1",
+
+    // PBKDF2 cost, measured: 150000 ≈ 33 ms CPU, 10000 ≈ 2.3 ms.
+    // 10000 fits the Workers Free plan (10 ms/request). On Workers Paid raise it —
+    // it is a variable, not code: "PBKDF2_ITERATIONS": "150000".
+    // Below 50000 the password policy automatically demands 12+ characters.
+    "PBKDF2_ITERATIONS": "10000",
+
+    // access mode only: comma-separated emails that get admin powers.
+    // Leave empty and every Access user is an administrator (Access decides entry).
+    "ADMIN_EMAILS": "",
+
+    "WORKSPACE_ID": "default"
+  },
+
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,138 @@
+/* ---------- sign-in state ------------------------------------------------------
+   The plugin signed in entirely in the browser: a temporary password (Temp@2026)
+   was hard-coded here and each user's password hash sat in the same localStorage
+   blob as the maintenance data. A public site cannot do that, so the standalone
+   build authenticates against the Worker (/api/auth/login): PBKDF2 on the server,
+   an HttpOnly signed session cookie, and nothing about a password in the browser.
+
+   CLOUD.mode === 'off' keeps the plugin's demo sign-in so this build can still be
+   opened as a no-server demo (public/demo.html). */
+const AUTH_TEMP_PW = 'Temp@2026';
+const AUTH = { user:'', temp:false, pwd:{}, at:'', ghost:null };
+
+function authStaff(){
+  if(!AUTH.user) return null;
+  const found = STAFF.find(s=>s.username === AUTH.user);
+  if(found) return found;
+  /* an account may exist without a row in the demo staff register: the Worker
+     sends the display fields with the session, so fall back to those */
+  return AUTH.ghost || null;
+}
+function authHash(pw){
+  /* demo mode only — never used when a server session is in play */
+  try{ return btoa(unescape(encodeURIComponent('mcube|' + pw))); }
+  catch(err){ return 'p' + String(pw).length + '_' + String(pw).slice(-3); }
+}
+function authPwOk(username, pw){
+  const saved = AUTH.pwd[username];
+  if(saved) return saved === authHash(pw);
+  return pw === AUTH_TEMP_PW;                 /* the temporary password the admin sent */
+}
+function authHasOwnPw(username){ return !!AUTH.pwd[username]; }
+
+async function authSignIn(user, pw){
+  const name = String(user || '').trim().toLowerCase();
+  if(!name) return {err:'Enter your username.'};
+  if(!String(pw || '')) return {err:'Enter your password.'};
+
+  if(CLOUD_ON && cloudAuthMode === 'access'){
+    return {err:'This workspace signs in through Cloudflare Access — reload the page and sign in there.'};
+  }
+  if(CLOUD_ON){
+    let res, data;
+    try{
+      res = await cloudFetch('/auth/login', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ username:name, password:String(pw) }) });
+      data = await res.json().catch(()=>({}));
+    }catch(err){
+      return {err:'Cannot reach the CMMS server. Check your connection and try again.'};
+    }
+    if(!res.ok){
+      if(res.status === 429) return {err:(data && data.error) || 'Too many attempts — wait a minute and try again.'};
+      return {err:(data && data.error) || 'Sign-in failed.'};
+    }
+    cloudApplyUser(data.user);
+    storeSoon();
+    /* reload: boot() then loads the shared workspace before the app paints */
+    return {ok:true, temp:!!(data.user && data.user.mustChange), reload:true};
+  }
+
+  /* ---- demo mode (no server) ---- */
+  const s = STAFF.find(x=>String(x.username).toLowerCase() === name);
+  if(!s) return {err:'That username is not on the staff register.'};
+  if(String(s.status) !== 'Active') return {err:'This account is not active — ask an admin to switch it back on.'};
+  if(!authPwOk(s.username, pw)) return {err:'Wrong password. Check the temporary password your admin sent you.'};
+  AUTH.user = s.username;
+  AUTH.temp = !authHasOwnPw(s.username);      /* still on the temporary password */
+  AUTH.at = new Date().toISOString();
+  storeSoon();
+  return {ok:true, temp:AUTH.temp};
+}
+
+async function authChangePw(oldPw, newPw, confirmPw){
+  if(!String(newPw || '')) return {err:'Choose a new password.'};
+  if(newPw !== confirmPw) return {err:'The two new passwords do not match.'};
+  if(newPw.length < cloudMinPw) return {err:'Use at least ' + cloudMinPw + ' characters.'};
+  if(!/[A-Z]/.test(newPw) || !/[a-z]/.test(newPw) || !/[0-9]/.test(newPw))
+    return {err:'Mix upper case, lower case and at least one number.'};
+
+  if(CLOUD_ON){
+    let res, data;
+    try{
+      res = await cloudFetch('/auth/password', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ oldPassword:String(oldPw || ''), newPassword:String(newPw) }) });
+      data = await res.json().catch(()=>({}));
+    }catch(err){ return {err:'Cannot reach the CMMS server. Try again.'}; }
+    if(!res.ok) return {err:(data && data.error) || 'The password could not be changed.'};
+    cloudApplyUser(data.user || Object.assign({}, cloudUser || {}, { mustChange:false }));
+    return {ok:true, reload:true};
+  }
+
+  const s = authStaff();
+  if(!s) return {err:'Your session ended — sign in again.'};
+  if(!authPwOk(s.username, oldPw)) return {err:'That is not your current password.'};
+  if(newPw === oldPw) return {err:'Pick a password that is different from the temporary one.'};
+  AUTH.pwd[s.username] = authHash(newPw);
+  AUTH.temp = false;
+  AUTH.at = new Date().toISOString();
+  storeSoon();
+  return {ok:true};
+}
+
+function authSignOut(){
+  if(CLOUD_ON){
+    /* the session is an HttpOnly cookie, so only the server can clear it; then
+       drop the cached workspace so the next person on this browser sees nothing */
+    cloudSigningOut = true;
+    cloudQueued = null;
+    try{ localStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_TAIL); }catch(err){}
+    cloudFetch('/auth/logout', { method:'POST' }).catch(()=>null).then(async (res)=>{
+      /* Cloudflare Access owns the session in that mode: follow its logout address */
+      let logoutUrl = '';
+      try{ const d = await res.json(); logoutUrl = (d && d.logoutUrl) || ''; }catch(err){}
+      if(logoutUrl){ location.href = logoutUrl; return; }
+      setTimeout(()=>location.reload(), 60);
+    });
+    return;
+  }
+  AUTH.user = ''; AUTH.temp = false; AUTH.at = '';
+  try{ closeUserMenu(); }catch(err){}
+  try{ storeSoon(); }catch(err){}
+  try{ location.hash = '#/login'; }catch(err){}
+  render();
+}
+
+/* the automated UI suites sign themselves in: ?mcube_login=off switches this off,
+   ?mcube_login=auto forces it. A real browser never takes this path — and with a
+   server session it is switched off entirely, because the cookie decides. */
+function authAutoStart(){
+  if(CLOUD_ON) return;
+  if(AUTH.user) return;
+  let q = '';
+  try{ q = new URLSearchParams(location.search || '').get('mcube_login') || ''; }catch(err){}
+  if(q === 'off') return;
+  if(q !== 'auto' && navigator.webdriver !== true) return;
+  const s = STAFF.find(x=>x.username === 'weiming.tan') || STAFF[0];
+  if(!s) return;
+  AUTH.user = s.username; AUTH.temp = false; AUTH.at = new Date().toISOString();
+}

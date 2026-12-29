@@ -1,0 +1,27 @@
+/**
+ * M-CUBE CMMS — front end ([mcube_cmms] shortcode).
+ *
+ * Only what a theme needs to be told: the app takes the full viewport and is
+ * never squeezed by theme content widths.
+ */
+
+#mcube-app.mcube-app-inline {
+	height: 100vh;
+	width: 100%;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--ink);
+	font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+#mcube-app.mcube-app-inline .app {
+	height: 100%;
+}
+
+/* themes often add their own margins/box-shadows inside content */
+#mcube-app.mcube-app-inline a,
+#mcube-app.mcube-app-inline button {
+	box-shadow: none;
+	outline: none;
+}

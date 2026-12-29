@@ -1,0 +1,4 @@
+    if(!cloudSigningOut && !(CLOUD_ON && !cloudUser)){
+      try{ localStorage.setItem(STORE_TAIL, JSON.stringify({v:STORE_VERSION, at:Date.now(), d})); }catch(e){}
+    }
+    if(!cloudSigningOut) try{ cloudQueueSave({ d }); }catch(e){}   /* the change set still has to reach R2 */

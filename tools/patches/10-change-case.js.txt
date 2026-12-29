@@ -1,0 +1,13 @@
+    case 'auth-change': {
+      const o = (document.getElementById('authOld') || {}).value;
+      const n = (document.getElementById('authNew') || {}).value;
+      const c = (document.getElementById('authNew2') || {}).value;
+      const res = await authChangePw(o, n, c);
+      if(!res || res.err){ authErrShow((res && res.err) || 'The password could not be changed.'); break; }
+      authErrShow('');
+      if(res.reload){ location.reload(); break; }
+      toast('Password updated — welcome back');
+      location.hash = '#/dashboard/overview';
+      render();
+      break;
+    }

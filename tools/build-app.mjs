@@ -1,0 +1,322 @@
+#!/usr/bin/env node
+/**
+ * Build the standalone Cloudflare build of the M-CUBE CMMS from the WordPress
+ * plugin, without touching a line of the app itself except the storage and
+ * sign-in seams.
+ *
+ *   vendor/mcube-cmms-1.51.0/          the original plugin, kept as-is
+ *   tools/patches/*.txt                the exact replacements (reviewable diffs)
+ *   public/assets/app.js               patched bundle
+ *   public/assets/app.css              mcube.css + standalone shell
+ *   public/index.html                  the SPA shell (from templates/app.php)
+ *   public/demo.html                   the same app with CLOUD.mode = 'off'
+ *
+ * Every patch is asserted: if M-CUBE ships 1.52.0 and a seam has moved, the build
+ * fails loudly instead of silently producing a half-patched app.
+ *
+ *   node tools/build-app.mjs [--plugin vendor/mcube-cmms-1.51.0]
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const args = process.argv.slice(2);
+const pluginArg = args.indexOf('--plugin');
+const pluginDir = path.resolve(root, pluginArg >= 0 ? args[pluginArg + 1] : 'vendor/mcube-cmms-1.51.0');
+
+const read = (p) => fs.readFileSync(p, 'utf8');
+const write = (p, data) => {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, data);
+  const kb = (Buffer.byteLength(data) / 1024).toFixed(1);
+  console.log(`  wrote ${path.relative(root, p)} (${kb} KB)`);
+};
+
+const patch = (name) => read(path.join(root, 'tools/patches', name));
+
+const pluginVersion = (() => {
+  const m = read(path.join(pluginDir, 'mcube-cmms.php')).match(/Version:\s*([0-9.]+)/);
+  return m ? m[1] : 'unknown';
+})();
+
+console.log(`M-CUBE CMMS plugin ${pluginVersion} → Cloudflare build`);
+
+/* ------------------------------------------------------------------ app.js */
+
+let js = read(path.join(pluginDir, 'admin/js/mcube.js'));
+const report = [];
+
+/** Replace a unique literal. */
+function replaceOnce(label, find, replacement) {
+  const count = js.split(find).length - 1;
+  if (count !== 1) throw new Error(`patch "${label}": expected 1 match, found ${count}`);
+  js = js.replace(find, () => replacement);
+  report.push(label);
+}
+
+/** Replace a literal that appears an expected number of times (spots that repeat). */
+function replaceEverywhere(label, find, replacement, expected) {
+  const count = js.split(find).length - 1;
+  if (count !== expected) throw new Error(`patch "${label}": expected ${expected} matches, found ${count}`);
+  js = js.split(find).join(replacement);
+  report.push(`${label} (×${expected})`);
+}
+
+/** Replace everything between two markers (the end marker is kept). */
+function replaceRegion(label, startMarker, endMarker, replacement) {
+  const start = js.indexOf(startMarker);
+  if (start < 0) throw new Error(`patch "${label}": start marker not found`);
+  if (js.indexOf(startMarker, start + 1) >= 0) throw new Error(`patch "${label}": start marker is not unique`);
+  const end = js.indexOf(endMarker, start);
+  if (end < 0) throw new Error(`patch "${label}": end marker not found`);
+  js = js.slice(0, start) + replacement + js.slice(end);
+  report.push(label);
+}
+
+/* 1. the R2/Worker transport, inserted next to the persistence section */
+replaceOnce(
+  'cloud layer',
+  'const STORE_VERSION = 1;\n',
+  'const STORE_VERSION = 1;\n\n' + patch('01-cloud-layer.js.txt'),
+);
+
+/* 2. sign-in state → server sessions (keeps demo mode behind CLOUD.mode) */
+replaceRegion(
+  'server auth',
+  '/* ---------- sign-in state ------------------------------------------------------',
+  'function authErrShow(msg){',
+  patch('02-auth-block.js.txt'),
+);
+
+/* 3. the sign-in card no longer advertises the demo password when a server exists */
+replaceOnce(
+  'sign-in note',
+  `    <div class="auth-note">A new account starts on a <b>temporary password</b> that an admin texts to you.
+      After signing in you will be asked to choose your own password before you can use the app.<br>
+      Demo: any staff username with <b>\${esc(AUTH_TEMP_PW)}</b>.</div>
+`,
+  patch('03-signin-note.html.txt'),
+);
+
+/* 3b. the change-password checklist follows the server's policy, not a hard-coded 8 */
+// both the forced change-password screen and the in-app profile modal
+replaceEverywhere(
+  'password rules text',
+  '      <li data-rule="len"><span class="tick"></span>At least 8 characters</li>',
+  '      <li data-rule="len"><span class="tick"></span>At least ${cloudMinPw} characters</li>',
+  2,
+);
+replaceEverywhere(
+  'password rules check',
+  'len:n.length >= 8,',
+  'len:n.length >= cloudMinPw,',
+  2,
+);
+replaceOnce(
+  'password field hint',
+  'placeholder="At least 8 characters"',
+  'placeholder="At least ${cloudMinPw} characters"',
+);
+
+/* 4. writes go to the browser cache *and* to R2 */
+replaceOnce(
+  'store write',
+  'function storeWrite(payload){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(payload)); return true; }catch(e){ return false; } }\n',
+  patch('04-store-write.js.txt'),
+);
+
+/* 4b. storeSave hands the plain delta map to the writer (not the gzipped blob) */
+replaceOnce(
+  'store save call',
+  '    if(storeWrite(payload)){',
+  '    if(storeWrite(payload, snap.d)){',
+);
+
+/* 5. loads are gated by the session and hydrated from R2 */
+replaceOnce(
+  'store load',
+  `async function storeLoad(){
+  let raw=null;
+  try{ raw = localStorage.getItem(STORE_KEY); }catch(e){ return false; }
+`,
+  patch('05-store-load.js.txt'),
+);
+
+/* 6. the unload overlay must reach R2 as well */
+replaceOnce(
+  'store flush',
+  '    try{ localStorage.setItem(STORE_TAIL, JSON.stringify({v:STORE_VERSION, at:Date.now(), d})); }catch(e){}\n',
+  patch('06-store-flush.js.txt'),
+);
+
+/* 7. console helpers + reset now talk to the workspace */
+replaceRegion(
+  'console helpers',
+  '/* back to the demo data: mcubeStore.reset() in the console, or &mcube_reset=1 */',
+  '\n/* ---------- snapshot repair ----------',
+  patch('07-mcube-store.js.txt'),
+);
+
+/* 8. attachments: IndexedDB cache + R2 source of truth */
+replaceRegion(
+  'attachments',
+  "function attPut(id,blob){return attTransaction('readwrite',store=>store.put(blob,id));}",
+  'function attClose(){',
+  patch('08-attachments.js.txt') + '\n',
+);
+
+/* 9–11. the three places the app calls into auth */
+replaceOnce(
+  'login action',
+  `    case 'auth-login': {
+      const u = (document.getElementById('authUser') || {}).value;
+      const pw = (document.getElementById('authPw') || {}).value;
+      const res = authSignIn(u, pw);
+      if(res.err){ authErrShow(res.err); break; }
+      authErrShow('');
+      toast(res.temp ? 'Signed in with the temporary password — choose your own' : 'Signed in');
+      if(!location.hash || location.hash === '#/login') location.hash = '#/dashboard/overview';
+      render();
+      break;
+    }
+`,
+  patch('09-login-case.js.txt'),
+);
+
+replaceOnce(
+  'change password action',
+  `    case 'auth-change': {
+      const o = (document.getElementById('authOld') || {}).value;
+      const n = (document.getElementById('authNew') || {}).value;
+      const c = (document.getElementById('authNew2') || {}).value;
+      const res = authChangePw(o, n, c);
+      if(res.err){ authErrShow(res.err); break; }
+      authErrShow('');
+      toast('Password updated — welcome back');
+      location.hash = '#/dashboard/overview';
+      render();
+      break;
+    }
+`,
+  patch('10-change-case.js.txt'),
+);
+
+replaceOnce(
+  'profile password action',
+  `    case 'up-pw-save': {
+      const o = (document.getElementById('upOld') || {}).value;
+      const n = (document.getElementById('upNew') || {}).value;
+      const c = (document.getElementById('upNew2') || {}).value;
+      const res = authChangePw(o, n, c);
+      const err = document.getElementById('upPwErr');
+      if(res.err){ if(err){ err.textContent = res.err; err.classList.add('on'); } break; }
+      if(err){ err.textContent = ''; err.classList.remove('on'); }
+      UPROF.tab = 'profile';
+      renderKeepScroll(); toast('Password updated');
+      break;
+    }
+`,
+  patch('11-up-pw-case.js.txt'),
+);
+
+/* 12. the action dispatcher becomes async so it can await the Worker */
+replaceOnce(
+  'async dispatcher',
+  `function handleAction(el){
+  /* every click that touches a work order is bracketed by a snapshot, so the log
+     page reports exactly what that click changed — whichever page it came from */
+  const lg = pmLogBegin(el.dataset.act, el);
+  try { handleActionCore(el); }
+  finally { pmLogEnd(lg); }
+}
+function handleActionCore(el){
+`,
+  patch('12-actions-async.js.txt'),
+);
+
+/* The app is a classic <script>, i.e. sloppy mode. (It has to be: the bundle
+   declares `function refreshWo()` twice, which strict/ESM parsing rejects but a
+   classic script accepts — the second definition simply wins, as in the plugin.)
+   So validate it the way the browser will parse it, not as a module. */
+try {
+  new Function(js);
+} catch (err) {
+  throw new Error(`built app.js does not parse as a classic script: ${err.message}`);
+}
+
+const banner = `/* ============================================================
+   M-CUBE CMMS — standalone Cloudflare build
+   Generated from the WordPress plugin mcube-cmms ${pluginVersion} by
+   tools/build-app.mjs. Do not edit by hand: edit the patch files in
+   tools/patches/ and re-run the build.
+
+   Patches applied: ${report.length}
+   ${report.map((r) => '· ' + r).join('\n   ')}
+   ============================================================ */
+`;
+js = banner + js;
+
+write(path.join(root, 'public/assets/app.js'), js);
+
+/* ----------------------------------------------------------------- app.css */
+
+const css = [
+  '/* M-CUBE CMMS — app stylesheet (from the WordPress plugin, plus the standalone shell) */',
+  read(path.join(pluginDir, 'admin/css/mcube.css')),
+  read(path.join(root, 'tools/standalone.css')),
+].join('\n');
+write(path.join(root, 'public/assets/app.css'), css);
+
+/* -------------------------------------------------------------- config.js */
+
+write(
+  path.join(root, 'public/assets/config.js'),
+  `/* Deployment switches, loaded before app.js.
+   mode: 'on'  → the Worker/R2 backend (this file)
+   mode: 'off' → browser-only demo (see demo.html) */
+window.MCUBE_CLOUD = { mode: 'on', api: '/api' };
+`,
+);
+
+/* ------------------------------------------------------------- index.html */
+
+const shell = read(path.join(root, 'tools/shell.html'));
+
+const template = read(path.join(pluginDir, 'templates/app.php'));
+const markupStart = template.indexOf('?>');
+if (markupStart < 0) throw new Error('templates/app.php: no closing PHP tag found');
+const appMarkup = template
+  .slice(markupStart + 2)
+  .replace(/\?>\s*$/, '')
+  .trim();
+
+const wrappedMarkup = `<div id="mcube-app" class="mcube-app mcube-app-embed">\n${appMarkup}\n</div>`;
+
+const indexHtml = shell
+  .replace('<!--MCUBE HEAD-->', '<link rel="stylesheet" href="/assets/app.css">')
+  .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
+  .replace('<!--MCUBE SCRIPTS-->', '<script src="/assets/config.js"></script>\n<script src="/assets/app.js"></script>');
+
+write(path.join(root, 'public/index.html'), indexHtml);
+
+/* -------------------------------------------------------------- demo.html */
+/* the same app with no server at all: everything inlined so it opens from a
+   file:// path or a sandboxed preview with no network */
+
+const demoCss = css;
+const demoConfig = `window.MCUBE_CLOUD = { mode: 'off' };`;
+const demoHtml = shell
+  .replace('<title>M-CUBE CMMS</title>', '<title>M-CUBE CMMS — offline demo</title>')
+  .replace('<!--MCUBE HEAD-->', `<style>\n${demoCss}\n</style>`)
+  .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
+  .replace(
+    '<!--MCUBE SCRIPTS-->',
+    `<script>\n${demoConfig}\n</script>\n<script>\n${js}\n</script>`,
+  )
+  .replace('<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">\n', '');
+
+write(path.join(root, 'public/demo.html'), demoHtml);
+
+console.log(`\n${report.length} patches applied cleanly.`);
