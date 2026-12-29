@@ -121,7 +121,14 @@ function sfaPickPhoto(key) {
 
         const rec = spStaff(key);
         if (!rec) { toast('That staff record no longer exists'); return; }
+        const hadPhoto = !!rec.photo;
         rec.photo = data;
+        if (typeof sfaLogStaffEdit === 'function') {
+          if (!Array.isArray(rec.logs)) rec.logs = [];
+          rec.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(),
+            changes: [{ label: 'Profile photo', from: hadPhoto ? 'Previous photo' : 'None', to: 'New photo' }] });
+          if (rec.logs.length > 200) rec.logs.length = 200;
+        }
         toast('Photo updated');
         (async () => {
           try { await storeSave(); toast('Saved — profile picture updated'); }

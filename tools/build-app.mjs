@@ -175,6 +175,11 @@ replacePair('Edit staff: photo action', '20j-photo-case');
 replaceEverywhere('Contact & Employment heading', 'Contact &amp; employment', 'Contact &amp; Employment', 4);
 js = js + patch('20z-staff-photo-unique.js.txt');
 
+/* ---- 21. Staff Detail Logs: real change history + date pickers ---- */
+replacePair('Edit staff: log every changed field', '21b-save-logs');
+replaceRegion('Staff Detail Logs', 'function spLogData(s){', 'function staffPreview(userId, view){', patch('21a-logs-region.js.txt'));
+js = js + patch('21z-staff-logs-helpers.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

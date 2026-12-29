@@ -1,0 +1,93 @@
+function sfaLogStamp(iso){
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = n => (n < 10 ? '0' : '') + n;
+  let h = d.getHours();
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (!h) h = 12;
+  return p(d.getDate()) + '/' + p(d.getMonth()+1) + '/' + d.getFullYear() + ' · '
+    + p(h) + ':' + p(d.getMinutes()) + ' ' + ap;
+}
+function sfaLogLine(c){
+  return c.label + ' changed from "' + (c.from || '—') + '" to "' + (c.to || '—') + '"';
+}
+/* the register stores the edits; this turns each one into a line per field so a
+   save that touched three fields shows all three */
+function spLogData(s){
+  const list = Array.isArray(s.logs) ? s.logs : [];
+  const out = [];
+  list.forEach(entry => {
+    const at = entry.at || '';
+    const day = String(at).slice(0, 10);
+    const changes = Array.isArray(entry.changes) ? entry.changes : [];
+    if (!changes.length) return;
+    out.push({
+      who: entry.by || s.username || '',
+      act: changes.length > 1
+        ? 'Edit his/her Information on user`s page — ' + changes.length + ' fields'
+        : 'Edit his/her Information on user`s page',
+      lines: changes.map(sfaLogLine),
+      at: sfaLogStamp(at),
+      day,
+    });
+  });
+  return out;
+}
+function sfaLogFiltered(s){
+  const q = (STATE.spLogQ || '').trim().toLowerCase();
+  let rows = spLogData(s);
+  if (sfaLogFrom) rows = rows.filter(r => r.day && r.day >= sfaLogFrom);
+  if (sfaLogTo) rows = rows.filter(r => r.day && r.day <= sfaLogTo);
+  if (q) rows = rows.filter(r => (r.who + ' ' + r.act + ' ' + r.lines.join(' ') + ' ' + r.at).toLowerCase().includes(q));
+  if (STATE.spLogSort === 'old') rows = rows.slice().reverse();
+  return rows;
+}
+function spLogRows(s){
+  const rows = sfaLogFiltered(s);
+  const total = spLogData(s).length;
+  if (!rows.length) {
+    if (sfaLogFrom && sfaLogTo && sfaLogFrom > sfaLogTo) return `<div class="empty">The start date is after the end date.</div>`;
+    if (!total) return `<div class="empty">No changes recorded yet — edits made on the Edit Staff page will appear here.</div>`;
+    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaLogFrom || 'the beginning')} and ${esc(sfaLogTo || 'today')}.</div>`;
+    return `<div class="empty">No activity matches that search.</div>`;
+  }
+  return rows.map(r=>`<div class="log-row">
+    <span class="avatar" style="margin-top:1px">${esc(initials(r.who))}</span>
+    <div style="flex:1;min-width:0">
+      <div class="sp-logw">${esc(r.who)}</div>
+      <div class="act">${esc(r.act)}${r.lines.length?' :':''}</div>
+      ${r.lines.map(l=>`<div class="log-line"><span class="li-ic tint-info" style="width:15px;height:15px;flex:0 0 15px;margin-top:1px">${icon('chev','i')}</span><span>${esc(l)}</span></div>`).join('')}
+    </div>
+    <span class="muted" style="font-size:10.5px;white-space:nowrap;margin-left:10px">${esc(r.at)}</span>
+  </div>`).join('');
+}
+function spLogsBody(s){
+  const rows = sfaLogFiltered(s);
+  return `<div class="card" style="margin-bottom:12px"><div class="card-b">
+      <div class="form-grid" style="grid-template-columns:1.3fr 1fr 1fr .9fr">
+        ${fld('Search',`<input class="inp" data-sp-log-q placeholder="Name, activity, or date" value="${esc(STATE.spLogQ||'')}">`)}
+        ${fld('From',`<input class="inp" type="date" data-sp-log-from value="${esc(sfaLogFrom)}">`)}
+        ${fld('To',`<input class="inp" type="date" data-sp-log-to value="${esc(sfaLogTo)}">`)}
+        ${fld('Sort by',`<select class="inp" data-sp-log-sort><option value="new" ${(STATE.spLogSort||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.spLogSort==='old'?'selected':''}>Oldest first</option></select>`)}
+      </div>
+      <div class="sp-logmeta">
+        <span class="muted" style="font-size:11.5px">Per page</span>
+        <select class="inp-mini"><option>15</option><option>30</option><option>50</option></select>
+        <button class="btn btn-sm btn-primary">${icon('grid')}Table</button>
+        <span class="muted" id="spLogCount" style="font-size:11.5px;margin-left:auto">${rows.length ? 'Showing 1–'+rows.length+' of '+rows.length : 'No activity to show'}</span>
+      </div>
+    </div></div>
+    <div id="spLogList">${spLogRows(s)}</div>`;
+}
+function refreshSpLogs(){
+  const box = document.getElementById('spLogList');
+  if(!box) return;
+  const s = spStaff(lastRoute.param);
+  if(!s) return;
+  box.innerHTML = spLogRows(s);
+  const count = document.getElementById('spLogCount');
+  if(count){
+    const n = sfaLogFiltered(s).length;
+    count.textContent = n ? 'Showing 1–'+n+' of '+n : 'No activity to show';
+  }
+}

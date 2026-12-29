@@ -1,0 +1,81 @@
+
+/* ---------------- Staff Detail Logs: record what Edit Staff actually changed ----------------
+ * One entry per save, holding every field that moved, so a save that changed
+ * Status and Contact shows both lines with their before/after values. */
+var sfaLogFrom = '';
+var sfaLogTo = '';
+
+var SFA_LOGGED_FIELDS = [
+  ['name', 'Name'], ['username', 'Username'], ['position', 'Position'], ['dept', 'Department'],
+  ['site', 'Site'], ['nric', 'NRIC'], ['gender', 'Gender'], ['email', 'Email'],
+  ['contact', 'Contact'], ['emergency', 'Emergency Contact'], ['emp', 'Employment'],
+  ['status', 'Status'], ['dateJoin', 'Date Join'], ['dateConfirm', 'Date Confirm'],
+  ['contractEnd', 'Contract End'],
+];
+
+function sfaLogValue(key, value) {
+  const raw = value == null ? '' : value;
+  if (key === 'site') {
+    let label = raw;
+    try { label = siteLabel(raw) || raw; } catch (e) {}
+    return String(label || '').trim();
+  }
+  if (key === 'dateJoin' || key === 'dateConfirm' || key === 'contractEnd') {
+    if (!raw) return '';
+    try { return fmtDate(raw) || String(raw); } catch (e) { return String(raw); }
+  }
+  return String(raw).trim();
+}
+
+function sfaCurrentUser() {
+  try {
+    if (typeof AUTH !== 'undefined' && AUTH) {
+      if (AUTH.ghost && AUTH.ghost.name) return String(AUTH.ghost.name);
+      if (AUTH.user) return String(AUTH.user);
+    }
+  } catch (e) {}
+  return 'System';
+}
+
+/* returns true when something was logged */
+function sfaLogStaffEdit(staff, next) {
+  if (!staff || !next) return false;
+  const changes = [];
+  SFA_LOGGED_FIELDS.forEach(pair => {
+    const key = pair[0], label = pair[1];
+    const before = sfaLogValue(key, staff[key]);
+    const after = sfaLogValue(key, next[key]);
+    if (before !== after) changes.push({ label: label, from: before, to: after });
+  });
+  if (!changes.length) return false;
+  if (!Array.isArray(staff.logs)) staff.logs = [];
+  staff.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(), changes: changes });
+  if (staff.logs.length > 200) staff.logs.length = 200;
+  return true;
+}
+
+/* the date pickers narrow the list without re-rendering the whole page, so the
+ * dates you picked stay in the fields */
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || !el.dataset) return;
+  if (el.dataset.spLogFrom !== undefined) {
+    sfaLogFrom = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+    return;
+  }
+  if (el.dataset.spLogTo !== undefined) {
+    sfaLogTo = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  }
+});
+
+document.addEventListener('change', function (ev) {
+  const el = ev.target;
+  if (!el || !el.dataset) return;
+  if (el.dataset.spLogFrom !== undefined || el.dataset.spLogTo !== undefined) {
+    if (el.dataset.spLogFrom !== undefined) sfaLogFrom = el.value || '';
+    else sfaLogTo = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  }
+});

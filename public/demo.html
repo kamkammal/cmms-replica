@@ -2510,7 +2510,7 @@ window.MCUBE_CLOUD = { mode: 'off' };
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 49
+   Patches applied: 51
    · cloud layer
    · server auth
    · sign-in note
@@ -2550,6 +2550,8 @@ window.MCUBE_CLOUD = { mode: 'off' };
    · Edit staff: stop writing the removed fields
    · Edit staff: photo action
    · Contact & Employment heading (×4)
+   · Edit staff: log every changed field
+   · Staff Detail Logs
    · store write
    · store save call
    · store load
@@ -11775,44 +11777,83 @@ function spEditBody(s){
       <button class="btn btn-primary sp-save" data-act="sp-save" data-u="${esc(sfaKey)}">Save</button>
     </div>`;
 }
+function sfaLogStamp(iso){
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = n => (n < 10 ? '0' : '') + n;
+  let h = d.getHours();
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (!h) h = 12;
+  return p(d.getDate()) + '/' + p(d.getMonth()+1) + '/' + d.getFullYear() + ' · '
+    + p(h) + ':' + p(d.getMinutes()) + ' ' + ap;
+}
+function sfaLogLine(c){
+  return c.label + ' changed from "' + (c.from || '—') + '" to "' + (c.to || '—') + '"';
+}
+/* the register stores the edits; this turns each one into a line per field so a
+   save that touched three fields shows all three */
 function spLogData(s){
-  return [
-    {who:s.username, act:'Edit his/her Information on user`s page', line:'Update Digital Signature', at:'22/10/2026 · 10:17 AM'},
-    {who:s.username, act:'Edit his/her Information on user`s page', line:'Update Digital Signature', at:'12/10/2026 · 8:28 PM'},
-    {who:s.username, act:'Edit his/her Information on user`s page', line:`Update Contact from "${s.contact||''}" to "${s.contact||''}"`, at:'12/10/2026 · 8:27 PM'},
-    {who:s.username, act:'Change the Password on user`s profile page', line:'', at:'12/10/2026 · 8:22 PM'},
-    {who:'NELISA', act:'Added a new user '+s.name, line:'', at:'12/10/2026 · 8:20 PM'}
-  ];
+  const list = Array.isArray(s.logs) ? s.logs : [];
+  const out = [];
+  list.forEach(entry => {
+    const at = entry.at || '';
+    const day = String(at).slice(0, 10);
+    const changes = Array.isArray(entry.changes) ? entry.changes : [];
+    if (!changes.length) return;
+    out.push({
+      who: entry.by || s.username || '',
+      act: changes.length > 1
+        ? 'Edit his/her Information on user`s page — ' + changes.length + ' fields'
+        : 'Edit his/her Information on user`s page',
+      lines: changes.map(sfaLogLine),
+      at: sfaLogStamp(at),
+      day,
+    });
+  });
+  return out;
+}
+function sfaLogFiltered(s){
+  const q = (STATE.spLogQ || '').trim().toLowerCase();
+  let rows = spLogData(s);
+  if (sfaLogFrom) rows = rows.filter(r => r.day && r.day >= sfaLogFrom);
+  if (sfaLogTo) rows = rows.filter(r => r.day && r.day <= sfaLogTo);
+  if (q) rows = rows.filter(r => (r.who + ' ' + r.act + ' ' + r.lines.join(' ') + ' ' + r.at).toLowerCase().includes(q));
+  if (STATE.spLogSort === 'old') rows = rows.slice().reverse();
+  return rows;
 }
 function spLogRows(s){
-  const q = (STATE.spLogQ||'').trim().toLowerCase();
-  let rows = spLogData(s);
-  if(q) rows = rows.filter(r=>(r.who+' '+r.act+' '+r.line+' '+r.at).toLowerCase().includes(q));
-  if(STATE.spLogSort==='old') rows = rows.slice().reverse();
-  if(!rows.length) return `<div class="empty">No activity matches that search.</div>`;
+  const rows = sfaLogFiltered(s);
+  const total = spLogData(s).length;
+  if (!rows.length) {
+    if (sfaLogFrom && sfaLogTo && sfaLogFrom > sfaLogTo) return `<div class="empty">The start date is after the end date.</div>`;
+    if (!total) return `<div class="empty">No changes recorded yet — edits made on the Edit Staff page will appear here.</div>`;
+    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaLogFrom || 'the beginning')} and ${esc(sfaLogTo || 'today')}.</div>`;
+    return `<div class="empty">No activity matches that search.</div>`;
+  }
   return rows.map(r=>`<div class="log-row">
     <span class="avatar" style="margin-top:1px">${esc(initials(r.who))}</span>
     <div style="flex:1;min-width:0">
       <div class="sp-logw">${esc(r.who)}</div>
-      <div class="act">${esc(r.act)}${r.line?' :':''}</div>
-      ${r.line?`<div class="log-line"><span class="li-ic tint-info" style="width:15px;height:15px;flex:0 0 15px;margin-top:1px">${icon('chev','i')}</span><span>${esc(r.line)}</span></div>`:''}
+      <div class="act">${esc(r.act)}${r.lines.length?' :':''}</div>
+      ${r.lines.map(l=>`<div class="log-line"><span class="li-ic tint-info" style="width:15px;height:15px;flex:0 0 15px;margin-top:1px">${icon('chev','i')}</span><span>${esc(l)}</span></div>`).join('')}
     </div>
     <span class="muted" style="font-size:10.5px;white-space:nowrap;margin-left:10px">${esc(r.at)}</span>
   </div>`).join('');
 }
 function spLogsBody(s){
-  const rows = spLogData(s);
+  const rows = sfaLogFiltered(s);
   return `<div class="card" style="margin-bottom:12px"><div class="card-b">
-      <div class="form-grid" style="grid-template-columns:1.5fr 1.3fr .9fr">
+      <div class="form-grid" style="grid-template-columns:1.3fr 1fr 1fr .9fr">
         ${fld('Search',`<input class="inp" data-sp-log-q placeholder="Name, activity, or date" value="${esc(STATE.spLogQ||'')}">`)}
-        ${fld('Date Range',`<input class="inp" placeholder="Leave blank to show all dates">`)}
+        ${fld('From',`<input class="inp" type="date" data-sp-log-from value="${esc(sfaLogFrom)}">`)}
+        ${fld('To',`<input class="inp" type="date" data-sp-log-to value="${esc(sfaLogTo)}">`)}
         ${fld('Sort by',`<select class="inp" data-sp-log-sort><option value="new" ${(STATE.spLogSort||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.spLogSort==='old'?'selected':''}>Oldest first</option></select>`)}
       </div>
       <div class="sp-logmeta">
         <span class="muted" style="font-size:11.5px">Per page</span>
         <select class="inp-mini"><option>15</option><option>30</option><option>50</option></select>
         <button class="btn btn-sm btn-primary">${icon('grid')}Table</button>
-        <span class="muted" style="font-size:11.5px;margin-left:auto">Showing 1–${rows.length} of ${rows.length}</span>
+        <span class="muted" id="spLogCount" style="font-size:11.5px;margin-left:auto">${rows.length ? 'Showing 1–'+rows.length+' of '+rows.length : 'No activity to show'}</span>
       </div>
     </div></div>
     <div id="spLogList">${spLogRows(s)}</div>`;
@@ -11821,7 +11862,13 @@ function refreshSpLogs(){
   const box = document.getElementById('spLogList');
   if(!box) return;
   const s = spStaff(lastRoute.param);
-  if(s) box.innerHTML = spLogRows(s);
+  if(!s) return;
+  box.innerHTML = spLogRows(s);
+  const count = document.getElementById('spLogCount');
+  if(count){
+    const n = sfaLogFiltered(s).length;
+    count.textContent = n ? 'Showing 1–'+n+' of '+n : 'No activity to show';
+  }
 }
 function staffPreview(userId, view){
   const s = spStaff(userId);
@@ -15509,11 +15556,13 @@ async function handleActionCore(el){
       if(!name){ toast('Name is required'); break; }
       const unameIssue = sfaUniqIssue('username', g('sfUsername'), s);
       if(unameIssue){ toast(unameIssue); break; }
-      Object.assign(s, {name, username:g('sfUsername'), position:g('sfPosition'), dept:g('sfDept'),
+      const next = {name, username:g('sfUsername'), position:g('sfPosition'), dept:g('sfDept'),
         site:g('sfSite'), nric:g('sfNric'), gender:g('sfGender'),
         email:g('sfEmail'), contact:g('sfContact'), emergency:g('sfEmergency'), emp:g('sfEmp'),
         status:g('sfStatus'), dateJoin:g('sfJoin'),
-        dateConfirm:g('sfConfirm'), contractEnd:g('sfEnd')});
+        dateConfirm:g('sfConfirm'), contractEnd:g('sfEnd')};
+      sfaLogStaffEdit(s, next);
+      Object.assign(s, next);
       toast('Staff details saved');
       (async () => {
         try { await storeSave(); toast('Saved — ' + name + "'s details updated"); }
@@ -17132,7 +17181,14 @@ function sfaPickPhoto(key) {
 
         const rec = spStaff(key);
         if (!rec) { toast('That staff record no longer exists'); return; }
+        const hadPhoto = !!rec.photo;
         rec.photo = data;
+        if (typeof sfaLogStaffEdit === 'function') {
+          if (!Array.isArray(rec.logs)) rec.logs = [];
+          rec.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(),
+            changes: [{ label: 'Profile photo', from: hadPhoto ? 'Previous photo' : 'None', to: 'New photo' }] });
+          if (rec.logs.length > 200) rec.logs.length = 200;
+        }
         toast('Photo updated');
         (async () => {
           try { await storeSave(); toast('Saved — profile picture updated'); }
@@ -17147,6 +17203,87 @@ function sfaPickPhoto(key) {
 
   picker.click();
 }
+
+/* ---------------- Staff Detail Logs: record what Edit Staff actually changed ----------------
+ * One entry per save, holding every field that moved, so a save that changed
+ * Status and Contact shows both lines with their before/after values. */
+var sfaLogFrom = '';
+var sfaLogTo = '';
+
+var SFA_LOGGED_FIELDS = [
+  ['name', 'Name'], ['username', 'Username'], ['position', 'Position'], ['dept', 'Department'],
+  ['site', 'Site'], ['nric', 'NRIC'], ['gender', 'Gender'], ['email', 'Email'],
+  ['contact', 'Contact'], ['emergency', 'Emergency Contact'], ['emp', 'Employment'],
+  ['status', 'Status'], ['dateJoin', 'Date Join'], ['dateConfirm', 'Date Confirm'],
+  ['contractEnd', 'Contract End'],
+];
+
+function sfaLogValue(key, value) {
+  const raw = value == null ? '' : value;
+  if (key === 'site') {
+    let label = raw;
+    try { label = siteLabel(raw) || raw; } catch (e) {}
+    return String(label || '').trim();
+  }
+  if (key === 'dateJoin' || key === 'dateConfirm' || key === 'contractEnd') {
+    if (!raw) return '';
+    try { return fmtDate(raw) || String(raw); } catch (e) { return String(raw); }
+  }
+  return String(raw).trim();
+}
+
+function sfaCurrentUser() {
+  try {
+    if (typeof AUTH !== 'undefined' && AUTH) {
+      if (AUTH.ghost && AUTH.ghost.name) return String(AUTH.ghost.name);
+      if (AUTH.user) return String(AUTH.user);
+    }
+  } catch (e) {}
+  return 'System';
+}
+
+/* returns true when something was logged */
+function sfaLogStaffEdit(staff, next) {
+  if (!staff || !next) return false;
+  const changes = [];
+  SFA_LOGGED_FIELDS.forEach(pair => {
+    const key = pair[0], label = pair[1];
+    const before = sfaLogValue(key, staff[key]);
+    const after = sfaLogValue(key, next[key]);
+    if (before !== after) changes.push({ label: label, from: before, to: after });
+  });
+  if (!changes.length) return false;
+  if (!Array.isArray(staff.logs)) staff.logs = [];
+  staff.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(), changes: changes });
+  if (staff.logs.length > 200) staff.logs.length = 200;
+  return true;
+}
+
+/* the date pickers narrow the list without re-rendering the whole page, so the
+ * dates you picked stay in the fields */
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || !el.dataset) return;
+  if (el.dataset.spLogFrom !== undefined) {
+    sfaLogFrom = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+    return;
+  }
+  if (el.dataset.spLogTo !== undefined) {
+    sfaLogTo = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  }
+});
+
+document.addEventListener('change', function (ev) {
+  const el = ev.target;
+  if (!el || !el.dataset) return;
+  if (el.dataset.spLogFrom !== undefined || el.dataset.spLogTo !== undefined) {
+    if (el.dataset.spLogFrom !== undefined) sfaLogFrom = el.value || '';
+    else sfaLogTo = el.value || '';
+    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  }
+});
 
 </script>
 </body>

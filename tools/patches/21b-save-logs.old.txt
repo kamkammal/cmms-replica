@@ -1,0 +1,5 @@
+      Object.assign(s, {name, username:g('sfUsername'), position:g('sfPosition'), dept:g('sfDept'),
+        site:g('sfSite'), nric:g('sfNric'), gender:g('sfGender'),
+        email:g('sfEmail'), contact:g('sfContact'), emergency:g('sfEmergency'), emp:g('sfEmp'),
+        status:g('sfStatus'), dateJoin:g('sfJoin'),
+        dateConfirm:g('sfConfirm'), contractEnd:g('sfEnd')});
