@@ -1,0 +1,1 @@
+  set('uRole', [s.position, s.dept].filter(x => x && String(x).trim()).join(' · ') || (AUTH.user || ''));

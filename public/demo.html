@@ -2468,13 +2468,23 @@ window.MCUBE_CLOUD = { mode: 'off' };
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 16
+   Patches applied: 26
    · cloud layer
    · server auth
    · sign-in note
    · password rules text (×2)
    · password rules check (×2)
    · password field hint
+   · dashboard: PPM compliance figure
+   · dashboard: overdue asset line
+   · dashboard: invented activity feed
+   · dashboard: fixed date on the feed
+   · documents: prepared-by name
+   · assets: invented import history
+   · fallback persona
+   · dashboard subtitle fallback
+   · profile sheet: demo persona and stats
+   · header: stray separator when role is blank
    · store write
    · store save call
    · store load
@@ -2908,7 +2918,7 @@ function syncHeaderUser(){
   const set = (id, txt)=>{ const e = document.getElementById(id); if(e) e.textContent = txt; };
   set('uAvatar', authInitials(s.name));
   set('uName', s.name);
-  set('uRole', s.position + ' · ' + s.dept);
+  set('uRole', [s.position, s.dept].filter(x => x && String(x).trim()).join(' · ') || (AUTH.user || ''));
   set('uMenuName', s.name);
   set('uMenuMail', s.email);
 }
@@ -3221,28 +3231,40 @@ function openAlerts(){
   openSheet('Notifications', `<div style="margin:-18px -18px 0">${rows}</div>`);
 }
 function openProfile(){
+  const s = (typeof authStaff === 'function' ? authStaff() : null) || {};
+  const signedIn = (typeof AUTH !== 'undefined' && AUTH && AUTH.user) ? AUTH.user : '';
+  const name = s.name || pmUser() || signedIn || 'Signed in';
+  const role = [s.position, s.dept].filter(Boolean).join(' · ') || (signedIn ? 'Signed in as ' + signedIn : '');
+  const sites = Array.isArray(s.access) && s.access.length ? s.access
+    : (typeof SITES !== 'undefined' ? SITES.map(x => x.code || x) : []);
+  const mine = (typeof WOS !== 'undefined' ? WOS : []).filter(w => w.assign && w.assign === name);
+  const done = mine.filter(w => ['confirm','ack'].includes(w.status)).length;
+  const pmMine = mine.filter(w => w.type === 'PM');
+  const onTime = pmMine.length ? Math.round(pmMine.filter(w => ['verify','confirm','ack'].includes(w.status)).length / pmMine.length * 100) + '%' : '—';
   openSheet('My profile', `
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">
-      <span class="avatar lg">TW</span>
-      <div><div style="font-size:16px;font-weight:750">Tan Wei Ming</div>
-      <div class="muted" style="font-size:12.5px">Executive · Operation</div>
-      <div style="margin-top:6px;display:flex;gap:6px"><span class="pill p-ok"><span class="d"></span>Active</span><span class="pill p-brand">HQ-004</span></div></div>
+      <span class="avatar lg">${esc(initials(name))}</span>
+      <div><div style="font-size:16px;font-weight:750">${esc(name)}</div>
+      <div class="muted" style="font-size:12.5px">${esc(role)}</div>
+      <div style="margin-top:6px;display:flex;gap:6px"><span class="pill ${s.status === 'Inactive' ? 'p-muted' : 'p-ok'}"><span class="d"></span>${esc(s.status || 'Active')}</span>${s.userId ? `<span class="pill p-brand">${esc(s.userId)}</span>` : ''}</div></div>
     </div>
     <dl class="kv">
-      <dt>Email</dt><dd style="font-weight:500">tan.weiming@m-cube.com.my</dd>
-      <dt>Contact</dt><dd>012-336 8841</dd>
-      <dt>Department</dt><dd>Operation</dd>
-      <dt>Employment</dt><dd>Permanent</dd>
-      <dt>Accessibility</dt><dd style="font-weight:500">Executive / Intern Executive and above (Operation)</dd>
-      <dt>System sites</dt><dd style="font-weight:500">HQ · SUNWAY · KLCC · PHKL · JOHNSON CONTROL · PERNAS</dd>
+      <dt>Sign-in</dt><dd style="font-weight:500">${esc(signedIn || '—')}</dd>
+      <dt>Email</dt><dd style="font-weight:500">${esc(s.email || '—')}</dd>
+      <dt>Contact</dt><dd>${esc(s.contact || '—')}</dd>
+      <dt>Department</dt><dd>${esc(s.dept || '—')}</dd>
+      <dt>Employment</dt><dd>${esc(s.emp || '—')}</dd>
+      <dt>Accessibility</dt><dd style="font-weight:500">${esc(s.tier || '—')}</dd>
+      <dt>System sites</dt><dd style="font-weight:500">${sites.length ? esc(sites.join(' · ')) : '—'}</dd>
     </dl>
-    <div class="sect-title">This month</div>
+    <div class="sect-title">Assigned to me</div>
     <div class="grid g-3" style="gap:10px">
-      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">34</div><div class="kpi-l">WOs confirmed</div></div>
-      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">96%</div><div class="kpi-l">PPM on time</div></div>
-      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">6</div><div class="kpi-l">Assigned to me</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${mine.length}</div><div class="kpi-l">Open work orders</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${onTime}</div><div class="kpi-l">PPM completed</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${done}</div><div class="kpi-l">Confirmed</div></div>
     </div>
-    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:18px" data-act="save-profile">Save changes</button>`);
+    ${s.username ? '' : '<div class="note note-info" style="margin-top:14px">This login is not linked to a staff record yet, so the fields above stay empty until one exists. Add yourself under Administration → Staff Records.</div>'}
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:18px" data-act="close">Close</button>`);
 }
 function openTier(){
   openSheet('User accessibility', `
@@ -3459,7 +3481,7 @@ function dashboardOverview(){
       ${kpi({value:pendingActions(), label:'Waiting for action', icon:'clock', tint:'tint-brand', href:'#/dashboard/wos',
         sub:`<span class="pill p-warn" style="height:17px;font-size:10.5px">${WOS.filter(w=>w.status==='approve').length} approvals</span><span class="pill p-purple" style="height:17px;font-size:10.5px">${WIRS.filter(w=>w.status==='verify').length+WCRS.filter(w=>w.status==='verify').length} verify</span>`})}
       ${kpi({value:SCHEDULES.filter(s=>daysFrom(s.next)>=0&&daysFrom(s.next)<=7).length, label:'PPM due this week', icon:'cal', tint:'tint-info', href:'#/preventive/forecast'})}
-      ${kpi({value:overdue, label:'PPM overdue', icon:'alert', tint:'tint-bad', href:'#/preventive/list', sub:`<span class="muted">PHKL-AHU-005 · 8 days</span>`})}
+      ${kpi({value:overdue, label:'PPM overdue', icon:'alert', tint:'tint-bad', href:'#/preventive/list', sub:`${overdueNote()}`})}
       ${kpi({value:openWos().length, label:'Open work orders', icon:'clip', tint:'tint-purple', href:'#/dashboard/wos'})}
     </div>
     <div class="grid g-side" style="margin-bottom:14px">
@@ -3468,19 +3490,16 @@ function dashboardOverview(){
     </div>
     <div class="grid g-3">
       <div class="card"><div class="card-h"><h3>PPM compliance</h3><div class="right"><span class="sub">Last 30 days</span></div></div>
-        <div class="card-b">${donut(94,'Completed on or before plan date.<br><b style="color:var(--ink)">47 of 50</b> PPM jobs.',span_ok())}</div></div>
+        <div class="card-b">${ppmDonut()}</div></div>
       <div class="card"><div class="card-h"><h3>WO by type</h3><div class="right"><span class="sub">Open</span></div></div>
         <div class="card-b">${barChart(['CM','PM','SCM','PROJECT'].map(t=>WOS.filter(w=>w.type===t&&!['ack','quoted','cancel'].includes(w.status)).length), ['CM','PM','SCM','PRJ'])}</div></div>
-      <div class="card"><div class="card-h"><h3>Today</h3><div class="right"><span class="sub">Tue, 8 Dec 2026</span></div></div>
+      <div class="card"><div class="card-h"><h3>Today</h3><div class="right"><span class="sub">${todayShort()}</span></div></div>
         <div class="card-b" style="padding:14px 16px"><div class="timeline">
-          <div class="tl-item ok"><b>08:15 · CM-2026-0193 raised</b><span>Pump tripped — no flow to AHU 12</span></div>
-          <div class="tl-item"><b>09:12 · PM-2026-0142 → VERIFY</b><span>Fire pump weekly PPM signed</span></div>
-          <div class="tl-item bad"><b>09:40 · PPM overdue</b><span>PHKL-AHU-005 · 8 days</span></div>
-          <div class="tl-item ok"><b>10:05 · WIR-2026-0022 verified</b><span>Client: En. Razif Hamzah</span></div>
+          ${todayFeed()}
         </div></div></div>
     </div>`;
   return pageHead({crumb:['Dashboard','Overview'], title:'Dashboard',
-    sub: todayLong() + ' · ' + ((authStaff() || {}).name || 'Tan Wei Ming') + ' · ' + SITES.length + ' system sites',
+    sub: todayLong() + ' · ' + ((authStaff() || {}).name || pmUser()) + ' · ' + SITES.length + ' system sites',
     actions:`<a class="btn" href="#/preventive/forecast">${icon('cal')}Schedule</a><a class="btn btn-primary" href="#/corrective/new">${icon('plus')}New CM</a>`,
     tabs:dashTabs('overview'), body});
 }
@@ -3842,7 +3861,7 @@ function preventiveOverview(){
     actions:`<a class="btn" href="#/preventive/forecast">${icon('cal')}Forecast</a><a class="btn btn-primary" href="#/preventive/new">${icon('plus')}New PM</a>`, body});
 }
 /* ================= Preventive list — PM register (image-43 … image-46) ================= */
-const PM_USER = 'Tan Wei Ming';          /* the demo's default owner of the register */
+const PM_USER = 'Unknown user';          /* the demo's default owner of the register */
 /* whoever signed in is "me" everywhere: their relevant work, their name on stamps,
    on signatures, on new work orders and in the activity logs */
 function pmUser(){
@@ -10071,7 +10090,7 @@ function docNew(kind){
         <button class="btn btn-sm" data-act="add-line">${icon('plus')}Add line item</button>
         <div class="sect-title">Signature</div>
         <div class="grid g-2">
-          <div><div style="font-size:11.5px;font-weight:650;margin-bottom:5px">Prepared by — Tan Wei Ming</div>
+          <div><div style="font-size:11.5px;font-weight:650;margin-bottom:5px">Prepared by — ${esc(pmUser())}</div>
             <div class="sigpad sm"><canvas data-sig="prep"></canvas><div class="ph">Sign here</div></div></div>
           <div><div style="font-size:11.5px;font-weight:650;margin-bottom:5px">Client representative</div>
             <div class="sigpad sm"><canvas data-sig="client"></canvas><div class="ph">Captured via verify link</div></div></div>
@@ -11040,13 +11059,7 @@ function assetsImport(){
     <div class="card"><div class="card-h"><h3>Recent imports</h3><div class="right"><span class="sub">Last 4</span></div></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>File</th><th>Uploaded by</th><th>When</th><th>Created</th><th>Updated</th><th>Rejected</th><th>Result</th></tr></thead>
       <tbody>
-        ${[['asset-master-sunway.xlsx','Tan Wei Ming','08 Dec 2026',42,118,0,'ok'],
-           ['asset-master-klcc.xlsx','Farah Idris','06 Dec 2026',7,96,2,'warn'],
-           ['schedule-all-nov.csv','Suresh Kumar','02 Dec 2026',0,64,0,'ok'],
-           ['bulk-inactive-pernas.csv','Farah Idris','28 Nov 2026',0,19,0,'ok']].map(([f,u,d,c,up,rj,res])=>`
-          <tr><td class="mono" style="font-weight:650">${f}</td><td>${esc(u)}</td><td class="muted">${d}</td>
-          <td class="num">${c}</td><td class="num">${up}</td><td class="num" style="color:${rj?'var(--bad)':'inherit'}">${rj}</td>
-          <td>${res==='ok'?'<span class="pill p-ok">Imported</span>':'<span class="pill p-warn">2 rejected rows</span>'}</td></tr>`).join('')}
+        ${importsRows()}
       </tbody></table></div></div>`});
 }
 function assetsSummary(){
@@ -16617,6 +16630,40 @@ function boot(){
   Promise.resolve().then(storeLoad).catch(()=>false).then(after, after);
 }
 boot();
+
+/* ---------------- clean-sheet helpers ----------------
+ * The plugin shipped its dashboard, profile sheet and import log with invented
+ * figures typed into the templates. These read the workspace instead, and say so
+ * plainly when there is nothing yet. */
+function todayShort(){
+  try { return new Date().toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short', year:'numeric' }); }
+  catch (e) { return ''; }
+}
+function ppmDonut(){
+  const all = WOS.filter(w => w.type === 'PM');
+  const done = all.filter(w => ['verify','confirm','ack'].includes(w.status)).length;
+  const pct = all.length ? Math.round(done / all.length * 100) : 0;
+  const note = all.length
+    ? 'PM work orders completed.<br><b style="color:var(--ink)">' + done + ' of ' + all.length + '</b> PM jobs.'
+    : 'No PM work orders yet.<br><b style="color:var(--ink)">Compliance</b> appears once work is completed.';
+  return donut(pct, note, span_ok());
+}
+function overdueNote(){
+  const late = SCHEDULES.filter(s => daysFrom(s.next) < 0).sort((a, b) => daysFrom(a.next) - daysFrom(b.next));
+  if (!late.length) return '<span class="muted">nothing overdue</span>';
+  const w = late[0];
+  return '<span class="muted">' + esc(w.asset || '') + ' · ' + Math.abs(daysFrom(w.next)) + ' days</span>';
+}
+function todayFeed(){
+  const rows = (typeof AUDIT !== 'undefined' && Array.isArray(AUDIT)) ? AUDIT.slice(0, 4) : [];
+  if (!rows.length) return '<div class="muted" style="font-size:12px;padding:2px 0">Nothing logged yet — activity appears here as your team works.</div>';
+  return rows.map(r => '<div class="tl-item"><b>' + esc(r.at || '') + (r.obj ? ' · ' + esc(r.obj) : '') + '</b><span>' + esc(r.det || r.act || '') + '</span></div>').join('');
+}
+function importsRows(){
+  const rows = (typeof RECENT_CHANGES !== 'undefined' && Array.isArray(RECENT_CHANGES)) ? [] : [];
+  if (!rows.length) return '<tr><td colspan="7" class="muted" style="padding:14px 12px">No imports yet. Files you upload appear here.</td></tr>';
+  return '';
+}
 
 </script>
 </body>

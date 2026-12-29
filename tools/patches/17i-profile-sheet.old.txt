@@ -1,0 +1,24 @@
+function openProfile(){
+  openSheet('My profile', `
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">
+      <span class="avatar lg">TW</span>
+      <div><div style="font-size:16px;font-weight:750">Tan Wei Ming</div>
+      <div class="muted" style="font-size:12.5px">Executive · Operation</div>
+      <div style="margin-top:6px;display:flex;gap:6px"><span class="pill p-ok"><span class="d"></span>Active</span><span class="pill p-brand">HQ-004</span></div></div>
+    </div>
+    <dl class="kv">
+      <dt>Email</dt><dd style="font-weight:500">tan.weiming@m-cube.com.my</dd>
+      <dt>Contact</dt><dd>012-336 8841</dd>
+      <dt>Department</dt><dd>Operation</dd>
+      <dt>Employment</dt><dd>Permanent</dd>
+      <dt>Accessibility</dt><dd style="font-weight:500">Executive / Intern Executive and above (Operation)</dd>
+      <dt>System sites</dt><dd style="font-weight:500">HQ · SUNWAY · KLCC · PHKL · JOHNSON CONTROL · PERNAS</dd>
+    </dl>
+    <div class="sect-title">This month</div>
+    <div class="grid g-3" style="gap:10px">
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">34</div><div class="kpi-l">WOs confirmed</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">96%</div><div class="kpi-l">PPM on time</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">6</div><div class="kpi-l">Assigned to me</div></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:18px" data-act="save-profile">Save changes</button>`);
+}

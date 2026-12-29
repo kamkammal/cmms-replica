@@ -1,0 +1,36 @@
+{
+  "version": 4,
+  "users": {
+    "admin": {
+      "username": "admin",
+      "name": "Workspace Administrator",
+      "staff": "weiming.tan",
+      "position": "Administrator",
+      "dept": "Administration",
+      "role": "admin",
+      "salt": "KFul+ufjUVbyi3xxoeh+3w==",
+      "hash": "TaslITQwi2VbErLIyX/g+PdxqW6vEGOewa+F5hejaPw=",
+      "iterations": 10000,
+      "mustChange": false,
+      "epoch": 2,
+      "createdAt": "2026-12-29T02:05:14.606Z",
+      "updatedAt": "2026-12-29T02:06:08.210Z"
+    },
+    "akmal": {
+      "username": "akmal",
+      "name": "Akmal Faiz",
+      "staff": "weiming.tan",
+      "position": "",
+      "dept": "",
+      "role": "member",
+      "salt": "P/cGU1oPNGGT5bPs8zfkkA==",
+      "hash": "UY6tD6FZLlN90Vt9IrwiKsaTRHvRrN17d+WP3UUf7Zk=",
+      "iterations": 10000,
+      "mustChange": false,
+      "epoch": 2,
+      "createdAt": "2026-12-29T02:11:27.972Z",
+      "updatedAt": "2026-12-29T02:13:50.666Z"
+    }
+  },
+  "updatedAt": "2026-12-29T02:13:50.699Z"
+}

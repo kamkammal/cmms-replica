@@ -120,6 +120,26 @@ replaceOnce(
   'placeholder="At least ${cloudMinPw} characters"',
 );
 
+
+/* ---- 17. clean-sheet patch: remove figures and personas that were typed into the
+   templates rather than read from the workspace (dashboard, profile, import log) ---- */
+function replacePair(label, base) {
+  replaceOnce(label, patch(`${base}.old.txt`), patch(`${base}.new.txt`));
+}
+replacePair('dashboard: PPM compliance figure', '17a-ppm-donut');
+replacePair('dashboard: overdue asset line', '17b-overdue-note');
+replacePair('dashboard: invented activity feed', '17c-today-feed');
+replacePair('dashboard: fixed date on the feed', '17d-today-date');
+replacePair('documents: prepared-by name', '17e-prepared-by');
+replacePair('assets: invented import history', '17f-recent-imports');
+replacePair('fallback persona', '17g-pm-user');
+replacePair('dashboard subtitle fallback', '17h-sub-fallback');
+replacePair('profile sheet: demo persona and stats', '17i-profile-sheet');
+replacePair('header: stray separator when role is blank', '17j-header-role');
+
+/* helpers for the patches above (appended, hoisted) */
+js = js + patch('17z-clean-helpers.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

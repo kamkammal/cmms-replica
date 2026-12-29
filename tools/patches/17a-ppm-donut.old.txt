@@ -1,0 +1,1 @@
+donut(94,'Completed on or before plan date.<br><b style="color:var(--ink)">47 of 50</b> PPM jobs.',span_ok())

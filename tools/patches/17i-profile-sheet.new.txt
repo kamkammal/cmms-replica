@@ -1,0 +1,36 @@
+function openProfile(){
+  const s = (typeof authStaff === 'function' ? authStaff() : null) || {};
+  const signedIn = (typeof AUTH !== 'undefined' && AUTH && AUTH.user) ? AUTH.user : '';
+  const name = s.name || pmUser() || signedIn || 'Signed in';
+  const role = [s.position, s.dept].filter(Boolean).join(' · ') || (signedIn ? 'Signed in as ' + signedIn : '');
+  const sites = Array.isArray(s.access) && s.access.length ? s.access
+    : (typeof SITES !== 'undefined' ? SITES.map(x => x.code || x) : []);
+  const mine = (typeof WOS !== 'undefined' ? WOS : []).filter(w => w.assign && w.assign === name);
+  const done = mine.filter(w => ['confirm','ack'].includes(w.status)).length;
+  const pmMine = mine.filter(w => w.type === 'PM');
+  const onTime = pmMine.length ? Math.round(pmMine.filter(w => ['verify','confirm','ack'].includes(w.status)).length / pmMine.length * 100) + '%' : '—';
+  openSheet('My profile', `
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:18px">
+      <span class="avatar lg">${esc(initials(name))}</span>
+      <div><div style="font-size:16px;font-weight:750">${esc(name)}</div>
+      <div class="muted" style="font-size:12.5px">${esc(role)}</div>
+      <div style="margin-top:6px;display:flex;gap:6px"><span class="pill ${s.status === 'Inactive' ? 'p-muted' : 'p-ok'}"><span class="d"></span>${esc(s.status || 'Active')}</span>${s.userId ? `<span class="pill p-brand">${esc(s.userId)}</span>` : ''}</div></div>
+    </div>
+    <dl class="kv">
+      <dt>Sign-in</dt><dd style="font-weight:500">${esc(signedIn || '—')}</dd>
+      <dt>Email</dt><dd style="font-weight:500">${esc(s.email || '—')}</dd>
+      <dt>Contact</dt><dd>${esc(s.contact || '—')}</dd>
+      <dt>Department</dt><dd>${esc(s.dept || '—')}</dd>
+      <dt>Employment</dt><dd>${esc(s.emp || '—')}</dd>
+      <dt>Accessibility</dt><dd style="font-weight:500">${esc(s.tier || '—')}</dd>
+      <dt>System sites</dt><dd style="font-weight:500">${sites.length ? esc(sites.join(' · ')) : '—'}</dd>
+    </dl>
+    <div class="sect-title">Assigned to me</div>
+    <div class="grid g-3" style="gap:10px">
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${mine.length}</div><div class="kpi-l">Open work orders</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${onTime}</div><div class="kpi-l">PPM completed</div></div>
+      <div class="card card-b" style="padding:11px"><div class="kpi-n" style="font-size:19px">${done}</div><div class="kpi-l">Confirmed</div></div>
+    </div>
+    ${s.username ? '' : '<div class="note note-info" style="margin-top:14px">This login is not linked to a staff record yet, so the fields above stay empty until one exists. Add yourself under Administration → Staff Records.</div>'}
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:18px" data-act="close">Close</button>`);
+}

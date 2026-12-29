@@ -7,3 +7,5 @@ npm-debug.log*
 *.log
 # screenshots from the browser suite
 /tmp/shot-*.png
+# workspace dumps written by tools/seed.mjs (contain all your data)
+seed-backup-*.json

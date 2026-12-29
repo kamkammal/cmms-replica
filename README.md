@@ -138,6 +138,23 @@ With `AUTH_MODE=access` there are no accounts to manage: Cloudflare Access decid
 in (email one-time code, Google, Microsoft, …) and `tools/users.mjs` is not used. The API
 refuses the password routes outright, and sign-out redirects to `/cdn-cgi/access/logout`.
 
+## Starting from a clean sheet
+
+The app ships with a demo company inside it (9 staff, 27 work orders, 15 assets, documents,
+logs). `tools/seed.mjs` empties those business lists while leaving everything on the
+Settings screens intact, and optionally loads your own staff from a CSV or JSON file:
+
+```bash
+node tools/seed.mjs --url https://cmms.example.com --admin admin --admin-password '…' --dry-run
+node tools/seed.mjs --url … --yes --staff my-team.csv
+node tools/seed.mjs --restore seed-backup-2026-12-29.json --url …   # undo
+```
+
+Every run dumps the workspace to `seed-backup-<date>.json` first. The same change set also
+removes the figures that were typed into the templates rather than read from the data — a
+fake 94% PPM compliance donut, a hard-coded "Today" feed, a demo persona on the profile
+sheet, "Prepared by — Tan Wei Ming" on documents. Full detail: `CLEAN-SHEET.md`.
+
 ## How storage works
 
 The plugin already stored the app as a map of *changed containers* — `ASSETS`, `PM_ROWS`,
