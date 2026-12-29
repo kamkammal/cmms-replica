@@ -335,6 +335,17 @@ Column E is translated on the way in: `Multiple | GAB` becomes the app's
 `Meters | <param>` map to their task types, and the attachment option on every row is
 `Non Required` (column H is empty in the sheet, the codes in column I are unused).
 
+## Assets > List: the Import / Export menu
+
+The toolbar button used to be rendered disabled. It is now a dropdown with two Import
+entries (`Replace Asset List`, `Add Assets`) and one Export entry (`All Assets (Excel)`).
+Picking one closes the menu and stops there — the file handling is not built yet, so
+nothing is read, written or downloaded.
+
+It is state-driven (`IEV.open`) and repaints only its own wrapper, so opening it never
+disturbs the list, a search or a selection; clicks outside and Escape close it.
+Patches: `28a-ie-button`, `28b-ie-state`, `28c-ie-cases`, `28z-assets-io.js.txt`.
+
 ## Notes on the original plugin
 
 Found while porting; none of it changes behaviour, all of it is worth knowing:

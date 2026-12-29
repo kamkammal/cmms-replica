@@ -1,0 +1,50 @@
+/* ============================================================
+   Assets > List: Import / Export menu
+
+   The toolbar button was rendered disabled by the plugin. It is a dropdown
+   with two Import entries (replace the whole list / add to it) and one Export
+   entry (all assets, Excel). Picking an entry closes the menu and does nothing
+   else yet — the file handling comes later.
+
+   The menu is state-driven (IEV.open) and only its own wrapper is repainted, so
+   opening it never disturbs the list, the search box or a selection. Clicks
+   outside and Escape close it. ============================================================ */
+function ieMenuHtml(){
+  var it = function(k, label, ic){
+    return '<button class="ie-item" role="menuitem" data-act="al-ie-pick" data-k="' + k + '">'
+      + icon(ic, 'i') + '<span>' + esc(label) + '</span></button>';
+  };
+  return '<div class="ie-menu' + (IEV.open ? ' show' : '') + '" id="ieMenu" role="menu">'
+    + '<div class="ie-sect">Import</div>'
+    + it('replace', 'Replace Asset List', 'upload')
+    + it('add', 'Add Assets', 'plus')
+    + '<div class="ie-rule"></div>'
+    + '<div class="ie-sect">Export</div>'
+    + it('excel', 'All Assets (Excel)', 'dl')
+    + '</div>';
+}
+function ieWrapHtml(){
+  return '<div class="ie-wrap" id="ieWrap">'
+    + '<button class="btn btn-sm" data-act="al-ie" aria-haspopup="true" aria-expanded="'
+    + (IEV.open ? 'true' : 'false') + '">'
+    + icon('dl', 'i') + 'Import / Export ' + icon('chev', 'i') + '</button>'
+    + ieMenuHtml()
+    + '</div>';
+}
+function repaintIe(){
+  var w = document.getElementById('ieWrap');
+  if(w) w.outerHTML = ieWrapHtml();
+}
+/* outside click / Escape close the menu (capture, so it runs before the action
+   dispatcher — a click on the button itself is left to that dispatcher to toggle) */
+document.addEventListener('click', function(e){
+  if(!IEV.open) return;
+  var t = e.target;
+  if(t && t.closest && t.closest('#ieWrap')) return;
+  IEV.open = false;
+  repaintIe();
+}, true);
+document.addEventListener('keydown', function(e){
+  if(!IEV.open) return;
+  if(e.key === 'Escape' || e.keyCode === 27){ IEV.open = false; repaintIe(); }
+});

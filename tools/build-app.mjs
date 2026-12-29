@@ -213,6 +213,12 @@ replacePair('WO templates: page subtitle without categories', '26t-subtitle');
 replacePair('Task types: usage is counted from the checklists', '27b-tt-helper');
 replacePair('Task types: the usage column reads the new count', '27a-tt-usage');
 
+/* ---- 28. Assets > List: the Import / Export dropdown ---- */
+replacePair('Assets list: Import / Export menu state', '28b-ie-state');
+replacePair('Assets list: Import / Export dropdown replaces the disabled button', '28a-ie-button');
+replacePair('Assets list: Import / Export menu actions', '28c-ie-cases');
+js = js + patch('28z-assets-io.js.txt');
+
 /* the four master lists now come from the sheet, not from the bundle */
 replaceRegion(
   'WO templates: task types from the sheet',

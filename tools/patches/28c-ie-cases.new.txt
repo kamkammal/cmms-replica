@@ -1,0 +1,3 @@
+    case 'al-filter': { alOpenFilter(); break; }
+    case 'al-ie': { IEV.open = !IEV.open; repaintIe(); break; }
+    case 'al-ie-pick': { IEV.open = false; repaintIe(); break; }

@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 81
+   Patches applied: 84
    · cloud layer
    · server auth
    · sign-in note
@@ -70,6 +70,9 @@
    · WO templates: page subtitle without categories
    · Task types: usage is counted from the checklists
    · Task types: the usage column reads the new count
+   · Assets list: Import / Export menu state
+   · Assets list: Import / Export dropdown replaces the disabled button
+   · Assets list: Import / Export menu actions
    · WO templates: task types from the sheet
    · WO templates: multiple option sets from the sheet
    · WO templates: checklists from the sheet
@@ -7832,6 +7835,8 @@ function alFindAsset(no){
 }
 
 const ALV = {tab:'all', sort:'', site:'', field:'Asset Name', q:'', page:1, size:16, menu:false, adv:null, sel:new Set()};
+/* Import / Export menu on Assets > List: open state only, the three entries do nothing yet */
+const IEV = {open:false};
 function alRows(){
   let rows = ASSET_ROWS;
   if(ALV.tab==='active')   rows = rows.filter(r=>r.st==='ACTIVE');
@@ -7957,7 +7962,7 @@ function alPageBody(){
       <div class="al-right">
         <button class="btn btn-sm" data-act="al-filter">${icon('filter','i')}Filter</button>
         <button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
-        <button class="btn btn-sm" disabled aria-disabled="true">${icon('dl','i')}Import / Export</button>
+        ${ieWrapHtml()}
       </div>
     </div>
     <div class="al-sub">
@@ -8025,6 +8030,8 @@ function handleAlAct(el){
     case 'al-site': { ALV.site = el.dataset.s; ALV.menu = false; ALV.page = 1; ALV.sel.clear(); refreshAl(); break; }
     case 'al-page': { ALV.page = Math.max(1, parseInt(el.dataset.p,10)||1); refreshAlTable(); break; }
     case 'al-filter': { alOpenFilter(); break; }
+    case 'al-ie': { IEV.open = !IEV.open; repaintIe(); break; }
+    case 'al-ie-pick': { IEV.open = false; repaintIe(); break; }
     case 'al-apply': { alApplyFilter(); break; }
     case 'al-check': {
       if(el.checked) ALV.sel.add(el.dataset.no); else ALV.sel.delete(el.dataset.no);
@@ -14874,6 +14881,56 @@ function sfaActivityLines(staff) {
     'Access: ' + ((staff.access || []).length ? staff.access.join(', ') : '—'),
   ];
 }
+/* ============================================================
+   Assets > List: Import / Export menu
+
+   The toolbar button was rendered disabled by the plugin. It is a dropdown
+   with two Import entries (replace the whole list / add to it) and one Export
+   entry (all assets, Excel). Picking an entry closes the menu and does nothing
+   else yet — the file handling comes later.
+
+   The menu is state-driven (IEV.open) and only its own wrapper is repainted, so
+   opening it never disturbs the list, the search box or a selection. Clicks
+   outside and Escape close it. ============================================================ */
+function ieMenuHtml(){
+  var it = function(k, label, ic){
+    return '<button class="ie-item" role="menuitem" data-act="al-ie-pick" data-k="' + k + '">'
+      + icon(ic, 'i') + '<span>' + esc(label) + '</span></button>';
+  };
+  return '<div class="ie-menu' + (IEV.open ? ' show' : '') + '" id="ieMenu" role="menu">'
+    + '<div class="ie-sect">Import</div>'
+    + it('replace', 'Replace Asset List', 'upload')
+    + it('add', 'Add Assets', 'plus')
+    + '<div class="ie-rule"></div>'
+    + '<div class="ie-sect">Export</div>'
+    + it('excel', 'All Assets (Excel)', 'dl')
+    + '</div>';
+}
+function ieWrapHtml(){
+  return '<div class="ie-wrap" id="ieWrap">'
+    + '<button class="btn btn-sm" data-act="al-ie" aria-haspopup="true" aria-expanded="'
+    + (IEV.open ? 'true' : 'false') + '">'
+    + icon('dl', 'i') + 'Import / Export ' + icon('chev', 'i') + '</button>'
+    + ieMenuHtml()
+    + '</div>';
+}
+function repaintIe(){
+  var w = document.getElementById('ieWrap');
+  if(w) w.outerHTML = ieWrapHtml();
+}
+/* outside click / Escape close the menu (capture, so it runs before the action
+   dispatcher — a click on the button itself is left to that dispatcher to toggle) */
+document.addEventListener('click', function(e){
+  if(!IEV.open) return;
+  var t = e.target;
+  if(t && t.closest && t.closest('#ieWrap')) return;
+  IEV.open = false;
+  repaintIe();
+}, true);
+document.addEventListener('keydown', function(e){
+  if(!IEV.open) return;
+  if(e.key === 'Escape' || e.keyCode === 27){ IEV.open = false; repaintIe(); }
+});
 /* ============================================================
    Work Order Template master data — one re-seed per data version
 
