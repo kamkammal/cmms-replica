@@ -1,0 +1,4 @@
+function refreshLogList(){
+  const l = document.getElementById('logList');
+  if(l) l.innerHTML = logRowsHtml();
+}

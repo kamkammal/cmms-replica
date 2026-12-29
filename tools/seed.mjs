@@ -105,6 +105,7 @@ const CLEAR = {
   ATTENTION: '{"action":[],"soon":[],"tidy":[]}',
   AUDIT: '[]',
   ADMIN_LOG: '[]',
+  STAFF_ACTIVITY: '[]',
   RECENT_CHANGES: '[]',
   SET_LOGS: '[]',
   PM_LOG: '{}',

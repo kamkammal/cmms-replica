@@ -1,0 +1,5 @@
+/* staff administration activity (add / edit / delete) — powers Administration > Logs.
+   Declared here, before storeRefs, so it is part of the synced state from boot. */
+var STAFF_ACTIVITY = [];
+const storeRefs = () => ({
+  ACC, ACCESS_TIERS, ACC_LVL, ACC_MODULES, ACC_SETS, ADMIN_LOG, STAFF_ACTIVITY,

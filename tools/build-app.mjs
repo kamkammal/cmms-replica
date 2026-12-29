@@ -180,6 +180,11 @@ replacePair('Edit staff: log every changed field', '21b-save-logs');
 replaceRegion('Staff Detail Logs', 'function spLogData(s){', 'function staffPreview(userId, view){', patch('21a-logs-region.js.txt'));
 js = js + patch('21z-staff-logs-helpers.js.txt');
 
+/* ---- 22. Administration > Logs: every staff add / edit / delete ---- */
+replacePair('Admin logs: synced activity container', '22a-activity-container');
+replacePair('Admin logs: page driven by real activity', '22b-admin-logs-region');
+replacePair('Admin logs: refresh keeps the count honest', '22c-refresh-log-list');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

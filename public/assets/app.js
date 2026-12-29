@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 51
+   Patches applied: 54
    · cloud layer
    · server auth
    · sign-in note
@@ -46,6 +46,9 @@
    · Contact & Employment heading (×4)
    · Edit staff: log every changed field
    · Staff Detail Logs
+   · Admin logs: synced activity container
+   · Admin logs: page driven by real activity
+   · Admin logs: refresh keeps the count honest
    · store write
    · store save call
    · store load
@@ -9339,7 +9342,7 @@ function spLogsBody(s){
   return `<div class="card" style="margin-bottom:12px"><div class="card-b">
       <div class="form-grid" style="grid-template-columns:1.3fr 1.3fr .9fr">
         ${fld('Search',`<input class="inp" data-sp-log-q placeholder="Name, activity, or date" value="${esc(STATE.spLogQ||'')}">`)}
-        ${fld('Date Range', sfaRangeHtml())}
+        ${fld('Date Range', sfaRangeHtml('staff'))}
         ${fld('Sort by',`<select class="inp" data-sp-log-sort><option value="new" ${(STATE.spLogSort||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.spLogSort==='old'?'selected':''}>Oldest first</option></select>`)}
       </div>
       <div class="sp-logmeta">
@@ -11943,12 +11946,32 @@ function templateBuilder(code){
           <button class="btn btn-sm" data-act="print">${icon('file')}Preview as PDF</button></div>
       </div></div></div>`});
 }
+function sfaAlogFiltered(){
+  const q = (STATE.logQ || '').trim().toLowerCase();
+  const from = sfaAlogFrom, to = sfaAlogTo;
+  let list = (Array.isArray(STAFF_ACTIVITY) ? STAFF_ACTIVITY : []).slice();
+  list = list.map(e => ({
+    who: e.by || 'System',
+    act: e.act || '',
+    lines: Array.isArray(e.lines) ? e.lines : [],
+    at: sfaLogStamp(e.at),
+    day: String(e.at || '').slice(0, 10),
+  }));
+  if (from) list = list.filter(r => r.day && r.day >= from);
+  if (to) list = list.filter(r => r.day && r.day <= to);
+  if (q) list = list.filter(r => (r.who + ' ' + r.act + ' ' + r.lines.join(' ') + ' ' + r.at).toLowerCase().includes(q));
+  if ((STATE.logOrder || 'new') === 'old') list = list.reverse();
+  return list;
+}
 function logRowsHtml(){
-  const q = (STATE.logQ||'').trim().toLowerCase();
-  const order = STATE.logOrder || 'new';
-  let list = ADMIN_LOG.filter(l=>!q || (l.who+' '+l.act+' '+l.lines.join(' ')+' '+l.at).toLowerCase().includes(q));
-  if(order==='old') list = list.slice().reverse();
-  if(!list.length) return `<div class="empty">No activity matches that search.</div>`;
+  const list = sfaAlogFiltered();
+  const total = (Array.isArray(STAFF_ACTIVITY) ? STAFF_ACTIVITY : []).length;
+  if (!list.length) {
+    if (!total) return `<div class="empty">No staff activity recorded yet. Adding, editing or removing a staff member will show up here.</div>`;
+    if (sfaAlogFrom && sfaAlogTo && sfaAlogFrom > sfaAlogTo) return `<div class="empty">The start date is after the end date.</div>`;
+    if (sfaAlogFrom || sfaAlogTo) return `<div class="empty">Nothing logged between ${esc(sfaRangeFmt(sfaAlogFrom) || 'the beginning')} and ${esc(sfaRangeFmt(sfaAlogTo) || 'today')}.</div>`;
+    return `<div class="empty">No activity matches that search.</div>`;
+  }
   return list.map(l=>`<div class="log-row">
     <span class="avatar" style="margin-top:1px">${esc(initials(l.who.replace('.',' ')))}</span>
     <div style="flex:1;min-width:0">
@@ -11960,27 +11983,26 @@ function logRowsHtml(){
   </div>`).join('');
 }
 function activityLogs(){
+  const rows = sfaAlogFiltered();
   return pageHead({crumb:['Administration','Logs'], title:'Staff',
-    sub:'Activity log — Staff administration.',
+    sub:'Activity log — every staff member added, edited or removed.',
     body:`
     <div class="card" style="margin-bottom:12px">
       <div class="card-b">
-        <div class="form-grid" style="grid-template-columns:1.5fr 1fr .9fr">
+        <div class="form-grid" style="grid-template-columns:1.5fr 1.3fr .9fr">
           ${fld('Search',`<input class="inp" id="logSearch" data-log-q placeholder="Name, activity, or date" value="${esc(STATE.logQ||'')}">`)}
-          ${fld('Date Range',`<input class="inp" placeholder="Leave blank to show all dates">`)}
+          ${fld('Date Range', sfaRangeHtml('admin'))}
           ${fld('Sort by',`<select class="inp" data-log-order><option value="new" ${(STATE.logOrder||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.logOrder==='old'?'selected':''}>Oldest first</option></select>`)}
         </div>
         <div style="display:flex;align-items:center;gap:9px;margin-top:13px">
           <span class="muted" style="font-size:11.5px">Per page</span>
           <select class="inp-mini"><option>15</option><option>30</option><option>50</option></select>
           <button class="btn btn-sm btn-primary">${icon('grid')}Table</button>
-          <span class="muted" style="font-size:11.5px;margin-left:auto">Showing 1–${ADMIN_LOG.length} of 2,611 · sample</span>
+          <span class="muted" id="logCount" style="font-size:11.5px;margin-left:auto">${rows.length ? 'Showing 1–'+rows.length+' of '+rows.length : 'No activity to show'}</span>
         </div>
       </div>
     </div>
-    <div id="logList">${logRowsHtml()}</div>
-    <div style="display:flex;justify-content:center;margin-top:6px">
-      <button class="btn btn-sm" data-act="toast" data-msg="Older entries load on scroll in the real build">Load older entries</button></div>`});
+    <div id="logList">${logRowsHtml()}</div>`});
 }
 /* ---------------- verify (external link) ---------------- */
 function verifyPage(token){
@@ -13313,6 +13335,11 @@ function refreshStaffBody(){
 function refreshLogList(){
   const l = document.getElementById('logList');
   if(l) l.innerHTML = logRowsHtml();
+  const c = document.getElementById('logCount');
+  if(c){
+    const n = sfaAlogFiltered().length;
+    c.textContent = n ? 'Showing 1–'+n+' of '+n : 'No activity to show';
+  }
 }
 document.addEventListener('change', e=>{
   /* manual generate — the date fields */
@@ -13932,8 +13959,11 @@ window.addEventListener('pagehide', ()=>{
   }catch(err){}
 });
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') cloudSaveNow(); });
+/* staff administration activity (add / edit / delete) — powers Administration > Logs.
+   Declared here, before storeRefs, so it is part of the synced state from boot. */
+var STAFF_ACTIVITY = [];
 const storeRefs = () => ({
-  ACC, ACCESS_TIERS, ACC_LVL, ACC_MODULES, ACC_SETS, ADMIN_LOG,
+  ACC, ACCESS_TIERS, ACC_LVL, ACC_MODULES, ACC_SETS, ADMIN_LOG, STAFF_ACTIVITY,
   ADV, ALERTS, ALV, AL_FIELDS, AL_GROUPS, AL_LEVELS,
   AL_LOCS, AL_OTHER, AL_PRE, AL_PREFIX_GROUP, AL_SECS, AL_SITE_CYCLE,
   AL_SITE_NAMES, AL_TOTAL, ANC, ANV, AN_KIND, AN_REQ,
@@ -14347,6 +14377,7 @@ function sfaAddStaff(){
     dateJoin: sfaStaffValue('Date Join') || new Date().toISOString().slice(0, 10),
   };
   STAFF.push(row);
+  sfaActivity('add', name, username, sfaActivityLines(row));
   if (Array.isArray(PM_TECHS) && PM_TECHS.indexOf(name) < 0) PM_TECHS.push(name);
   toast('Staff added — ' + name);
   (async () => {
@@ -14536,6 +14567,7 @@ function sfaDeleteStaff(id){
   const idx = STAFF.indexOf(s);
   if (idx < 0) { toast('Already removed'); return; }
   const name = s.name;
+  sfaActivity('delete', name, s.username, sfaActivityLines(s));
   STAFF.splice(idx, 1);
   if (Array.isArray(PM_TECHS)) {
     const t = PM_TECHS.indexOf(name);
@@ -14682,6 +14714,10 @@ function sfaPickPhoto(key) {
             changes: [{ label: 'Profile photo', from: hadPhoto ? 'Previous photo' : 'None', to: 'New photo' }] });
           if (rec.logs.length > 200) rec.logs.length = 200;
         }
+        if (typeof sfaActivity === 'function') {
+          sfaActivity('edit', rec.name, rec.username,
+            ['Profile photo changed from "' + (hadPhoto ? 'Previous photo' : 'None') + '" to "New photo"']);
+        }
         toast('Photo updated');
         (async () => {
           try { await storeSave(); toast('Saved — profile picture updated'); }
@@ -14749,6 +14785,8 @@ function sfaLogStaffEdit(staff, next) {
   if (!Array.isArray(staff.logs)) staff.logs = [];
   staff.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(), changes: changes });
   if (staff.logs.length > 200) staff.logs.length = 200;
+  sfaActivity('edit', staff.name, staff.username, changes.map(c =>
+    c.label + ' changed from "' + (c.from || '—') + '" to "' + (c.to || '—') + '"'));
   return true;
 }
 
@@ -14756,12 +14794,23 @@ function sfaLogStaffEdit(staff, next) {
  * A native date input cannot hold a range, so this is a small calendar popover:
  * click the field, pick the start day, pick the end day, and the box reads
  * "02 Dec 2026 - 04 Dec 2026". The x clears it, and an empty box means every
- * date is shown. */
+ * date is shown. Two pages use it ("staff" and "admin"), each with its own
+ * remembered range. */
 var sfaRangeMonth = null;
+var sfaLogFrom = '', sfaLogTo = '';
+var sfaAlogFrom = '', sfaAlogTo = '';
 
 function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
 function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
 function sfaRangeISO(d) { return d.getFullYear() + '-' + sfaRangePad(d.getMonth() + 1) + '-' + sfaRangePad(d.getDate()); }
+
+function sfaRangeGet(scope) {
+  return scope === 'admin' ? { from: sfaAlogFrom, to: sfaAlogTo } : { from: sfaLogFrom, to: sfaLogTo };
+}
+function sfaRangeSet(scope, from, to) {
+  if (scope === 'admin') { sfaAlogFrom = from; sfaAlogTo = to; }
+  else { sfaLogFrom = from; sfaLogTo = to; }
+}
 
 function sfaRangeFmt(iso) {
   if (!iso) return '';
@@ -14771,16 +14820,17 @@ function sfaRangeFmt(iso) {
   return sfaRangePad(d) + ' ' + sfaRangeMonths()[m] + ' ' + y;
 }
 
-function sfaRangeText() {
-  if (!sfaLogFrom && !sfaLogTo) return '';
-  if (sfaLogFrom && sfaLogTo) return sfaRangeFmt(sfaLogFrom) + ' - ' + sfaRangeFmt(sfaLogTo);
-  if (sfaLogFrom) return sfaRangeFmt(sfaLogFrom) + ' - …';
-  return '… - ' + sfaRangeFmt(sfaLogTo);
+function sfaRangeText(scope) {
+  const r = sfaRangeGet(scope);
+  if (!r.from && !r.to) return '';
+  if (r.from && r.to) return sfaRangeFmt(r.from) + ' - ' + sfaRangeFmt(r.to);
+  if (r.from) return sfaRangeFmt(r.from) + ' - …';
+  return '… - ' + sfaRangeFmt(r.to);
 }
 
-function sfaRangeHtml() {
-  const txt = sfaRangeText();
-  return `<div class="sfa-range" data-sfa-range>
+function sfaRangeHtml(scope) {
+  const txt = sfaRangeText(scope);
+  return `<div class="sfa-range" data-sfa-range="${esc(scope || 'staff')}">
       <button type="button" class="inp sfa-range-btn" data-sfa-range-btn>
         <span class="sfa-range-txt${txt ? '' : ' ph'}">${esc(txt || 'Leave blank to show all dates')}</span>
         <span class="sfa-range-clear${txt ? '' : ' hide'}" data-sfa-range-clear title="Clear dates">${icon('x','i')}</span>
@@ -14789,11 +14839,12 @@ function sfaRangeHtml() {
     </div>`;
 }
 
-function sfaRangeBody() {
+function sfaRangeBody(scope) {
   if (!sfaRangeMonth) {
     const now = new Date();
     sfaRangeMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   }
+  const r = sfaRangeGet(scope);
   const year = sfaRangeMonth.getFullYear();
   const month = sfaRangeMonth.getMonth();
   const first = new Date(year, month, 1);
@@ -14806,8 +14857,8 @@ function sfaRangeBody() {
   for (let d = 1; d <= total; d++) {
     const iso = sfaRangeISO(new Date(year, month, d));
     const cls = ['sfa-day'];
-    if (iso === sfaLogFrom || iso === sfaLogTo) cls.push('edge');
-    else if (sfaLogFrom && sfaLogTo && iso > sfaLogFrom && iso < sfaLogTo) cls.push('in');
+    if (iso === r.from || iso === r.to) cls.push('edge');
+    else if (r.from && r.to && iso > r.from && iso < r.to) cls.push('in');
     if (iso === todayISO) cls.push('today');
     cells.push(`<span class="${cls.join(' ')}" data-sfa-day="${iso}">${d}</span>`);
   }
@@ -14818,7 +14869,7 @@ function sfaRangeBody() {
       <button type="button" class="sfa-range-nav" data-sfa-range-nav="1">${icon('chev','i')}</button>
     </div>`;
   const week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="sfa-wd">${x}</span>`).join('');
-  const hint = sfaLogFrom ? (sfaLogTo ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
+  const hint = r.from ? (r.to ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
   const foot = `<div class="sfa-range-f">
       <span class="muted" style="font-size:11px">${esc(hint)}</span>
       <button type="button" class="btn btn-sm" data-sfa-range-clear2>Clear</button>
@@ -14827,15 +14878,18 @@ function sfaRangeBody() {
   return head + `<div class="sfa-range-grid">${week}${cells.join('')}</div>` + foot;
 }
 
-function sfaRangePaint() {
+function sfaRangeBox() { return document.querySelector('#view .sfa-range'); }
+function sfaRangeScope(box) { return (box && box.dataset.sfaRange) || 'staff'; }
+
+function sfaRangePaint(scope) {
   const body = document.querySelector('#view .sfa-range-body');
-  if (body) body.innerHTML = sfaRangeBody();
+  if (body) body.innerHTML = sfaRangeBody(scope);
 }
 
-function sfaRangeUpdate() {
-  const box = document.querySelector('#view .sfa-range');
+function sfaRangeUpdate(scope) {
+  const box = sfaRangeBox();
   if (!box) return;
-  const txt = sfaRangeText();
+  const txt = sfaRangeText(scope);
   const label = box.querySelector('.sfa-range-txt');
   if (label) {
     label.textContent = txt || 'Leave blank to show all dates';
@@ -14843,32 +14897,38 @@ function sfaRangeUpdate() {
   }
   const clear = box.querySelector('.sfa-range-clear');
   if (clear) clear.classList.toggle('hide', !txt);
-  if (box.classList.contains('open')) sfaRangePaint();
+  if (box.classList.contains('open')) sfaRangePaint(scope);
 }
 
-function sfaRangeFilter() {
-  if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+function sfaRangeFilter(scope) {
+  try {
+    if (scope === 'admin') { if (typeof refreshLogList === 'function') refreshLogList(); }
+    else if (typeof refreshSpLogs === 'function') refreshSpLogs();
+  } catch (e) {}
 }
 
-function sfaRangePick(iso) {
-  if (!sfaLogFrom || sfaLogTo) { sfaLogFrom = iso; sfaLogTo = ''; }
-  else if (iso < sfaLogFrom) { sfaLogTo = sfaLogFrom; sfaLogFrom = iso; }
-  else { sfaLogTo = iso; }
-  sfaRangeUpdate();
-  sfaRangeFilter();
-  const box = document.querySelector('#view .sfa-range');
-  if (box && sfaLogFrom && sfaLogTo) box.classList.remove('open');
+function sfaRangePick(scope, iso) {
+  const r = sfaRangeGet(scope);
+  if (!r.from || r.to) sfaRangeSet(scope, iso, '');
+  else if (iso < r.from) sfaRangeSet(scope, iso, r.from);
+  else sfaRangeSet(scope, r.from, iso);
+  sfaRangeUpdate(scope);
+  sfaRangeFilter(scope);
+  const box = sfaRangeBox();
+  const now = sfaRangeGet(scope);
+  if (box && now.from && now.to) box.classList.remove('open');
 }
 
 document.addEventListener('click', function (ev) {
   const t = ev.target;
   if (!t || !t.closest) return;
-  const box = document.querySelector('#view .sfa-range');
+  const box = sfaRangeBox();
+  const scope = sfaRangeScope(box);
 
   if (t.closest('[data-sfa-range-clear]') || t.closest('[data-sfa-range-clear2]')) {
-    sfaLogFrom = ''; sfaLogTo = '';
-    sfaRangeUpdate();
-    sfaRangeFilter();
+    sfaRangeSet(scope, '', '');
+    sfaRangeUpdate(scope);
+    sfaRangeFilter(scope);
     return;
   }
   if (t.closest('[data-sfa-range-btn]')) {
@@ -14876,9 +14936,10 @@ document.addEventListener('click', function (ev) {
     const open = box.classList.toggle('open');
     if (open) {
       const now = new Date();
-      sfaRangeMonth = sfaLogFrom ? new Date(Number(sfaLogFrom.slice(0,4)), Number(sfaLogFrom.slice(5,7)) - 1, 1)
-                                 : new Date(now.getFullYear(), now.getMonth(), 1);
-      sfaRangePaint();
+      const from = sfaRangeGet(scope).from;
+      sfaRangeMonth = from ? new Date(Number(from.slice(0,4)), Number(from.slice(5,7)) - 1, 1)
+                           : new Date(now.getFullYear(), now.getMonth(), 1);
+      sfaRangePaint(scope);
     }
     return;
   }
@@ -14887,11 +14948,42 @@ document.addEventListener('click', function (ev) {
     const delta = Number(nav.dataset.sfaRangeNav) || 0;
     const base = sfaRangeMonth || new Date();
     sfaRangeMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
-    sfaRangePaint();
+    sfaRangePaint(scope);
     return;
   }
   const day = t.closest('[data-sfa-day]');
-  if (day && day.dataset.sfaDay) { sfaRangePick(day.dataset.sfaDay); return; }
+  if (day && day.dataset.sfaDay) { sfaRangePick(scope, day.dataset.sfaDay); return; }
 
   if (box && !t.closest('.sfa-range')) box.classList.remove('open');
 });
+
+/* ---------------- staff activity for Administration > Logs ----------------
+ * One entry per add / edit / delete, kept in STAFF_ACTIVITY so it survives the
+ * staff row being deleted. */
+function sfaActivity(kind, staffName, staffKey, lines) {
+  if (typeof STAFF_ACTIVITY === 'undefined' || !Array.isArray(STAFF_ACTIVITY)) STAFF_ACTIVITY = [];
+  const base = kind === 'add' ? 'Added a new staff member'
+    : kind === 'delete' ? 'Removed a staff member'
+    : 'Edit his/her information on user`s page';
+  STAFF_ACTIVITY.unshift({
+    at: new Date().toISOString(),
+    by: sfaCurrentUser(),
+    kind: kind,
+    staff: staffName || '',
+    key: staffKey || '',
+    act: base + (staffName ? ' — ' + staffName : ''),
+    lines: (Array.isArray(lines) ? lines : []).slice(0, 40),
+  });
+  if (STAFF_ACTIVITY.length > 500) STAFF_ACTIVITY.length = 500;
+}
+
+function sfaActivityLines(staff) {
+  return [
+    'Username: ' + (staff.username || '—'),
+    'User ID: ' + (staff.userId || '—'),
+    'Position: ' + (staff.position || '—'),
+    'Department: ' + (staff.dept || '—'),
+    'Site: ' + (sfaLogValue('site', staff.site) || '—'),
+    'Access: ' + ((staff.access || []).length ? staff.access.join(', ') : '—'),
+  ];
+}

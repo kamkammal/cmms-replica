@@ -51,6 +51,8 @@ function sfaLogStaffEdit(staff, next) {
   if (!Array.isArray(staff.logs)) staff.logs = [];
   staff.logs.unshift({ at: new Date().toISOString(), by: sfaCurrentUser(), changes: changes });
   if (staff.logs.length > 200) staff.logs.length = 200;
+  sfaActivity('edit', staff.name, staff.username, changes.map(c =>
+    c.label + ' changed from "' + (c.from || '—') + '" to "' + (c.to || '—') + '"'));
   return true;
 }
 
@@ -58,12 +60,23 @@ function sfaLogStaffEdit(staff, next) {
  * A native date input cannot hold a range, so this is a small calendar popover:
  * click the field, pick the start day, pick the end day, and the box reads
  * "02 Dec 2026 - 04 Dec 2026". The x clears it, and an empty box means every
- * date is shown. */
+ * date is shown. Two pages use it ("staff" and "admin"), each with its own
+ * remembered range. */
 var sfaRangeMonth = null;
+var sfaLogFrom = '', sfaLogTo = '';
+var sfaAlogFrom = '', sfaAlogTo = '';
 
 function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
 function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
 function sfaRangeISO(d) { return d.getFullYear() + '-' + sfaRangePad(d.getMonth() + 1) + '-' + sfaRangePad(d.getDate()); }
+
+function sfaRangeGet(scope) {
+  return scope === 'admin' ? { from: sfaAlogFrom, to: sfaAlogTo } : { from: sfaLogFrom, to: sfaLogTo };
+}
+function sfaRangeSet(scope, from, to) {
+  if (scope === 'admin') { sfaAlogFrom = from; sfaAlogTo = to; }
+  else { sfaLogFrom = from; sfaLogTo = to; }
+}
 
 function sfaRangeFmt(iso) {
   if (!iso) return '';
@@ -73,16 +86,17 @@ function sfaRangeFmt(iso) {
   return sfaRangePad(d) + ' ' + sfaRangeMonths()[m] + ' ' + y;
 }
 
-function sfaRangeText() {
-  if (!sfaLogFrom && !sfaLogTo) return '';
-  if (sfaLogFrom && sfaLogTo) return sfaRangeFmt(sfaLogFrom) + ' - ' + sfaRangeFmt(sfaLogTo);
-  if (sfaLogFrom) return sfaRangeFmt(sfaLogFrom) + ' - …';
-  return '… - ' + sfaRangeFmt(sfaLogTo);
+function sfaRangeText(scope) {
+  const r = sfaRangeGet(scope);
+  if (!r.from && !r.to) return '';
+  if (r.from && r.to) return sfaRangeFmt(r.from) + ' - ' + sfaRangeFmt(r.to);
+  if (r.from) return sfaRangeFmt(r.from) + ' - …';
+  return '… - ' + sfaRangeFmt(r.to);
 }
 
-function sfaRangeHtml() {
-  const txt = sfaRangeText();
-  return `<div class="sfa-range" data-sfa-range>
+function sfaRangeHtml(scope) {
+  const txt = sfaRangeText(scope);
+  return `<div class="sfa-range" data-sfa-range="${esc(scope || 'staff')}">
       <button type="button" class="inp sfa-range-btn" data-sfa-range-btn>
         <span class="sfa-range-txt${txt ? '' : ' ph'}">${esc(txt || 'Leave blank to show all dates')}</span>
         <span class="sfa-range-clear${txt ? '' : ' hide'}" data-sfa-range-clear title="Clear dates">${icon('x','i')}</span>
@@ -91,11 +105,12 @@ function sfaRangeHtml() {
     </div>`;
 }
 
-function sfaRangeBody() {
+function sfaRangeBody(scope) {
   if (!sfaRangeMonth) {
     const now = new Date();
     sfaRangeMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   }
+  const r = sfaRangeGet(scope);
   const year = sfaRangeMonth.getFullYear();
   const month = sfaRangeMonth.getMonth();
   const first = new Date(year, month, 1);
@@ -108,8 +123,8 @@ function sfaRangeBody() {
   for (let d = 1; d <= total; d++) {
     const iso = sfaRangeISO(new Date(year, month, d));
     const cls = ['sfa-day'];
-    if (iso === sfaLogFrom || iso === sfaLogTo) cls.push('edge');
-    else if (sfaLogFrom && sfaLogTo && iso > sfaLogFrom && iso < sfaLogTo) cls.push('in');
+    if (iso === r.from || iso === r.to) cls.push('edge');
+    else if (r.from && r.to && iso > r.from && iso < r.to) cls.push('in');
     if (iso === todayISO) cls.push('today');
     cells.push(`<span class="${cls.join(' ')}" data-sfa-day="${iso}">${d}</span>`);
   }
@@ -120,7 +135,7 @@ function sfaRangeBody() {
       <button type="button" class="sfa-range-nav" data-sfa-range-nav="1">${icon('chev','i')}</button>
     </div>`;
   const week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="sfa-wd">${x}</span>`).join('');
-  const hint = sfaLogFrom ? (sfaLogTo ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
+  const hint = r.from ? (r.to ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
   const foot = `<div class="sfa-range-f">
       <span class="muted" style="font-size:11px">${esc(hint)}</span>
       <button type="button" class="btn btn-sm" data-sfa-range-clear2>Clear</button>
@@ -129,15 +144,18 @@ function sfaRangeBody() {
   return head + `<div class="sfa-range-grid">${week}${cells.join('')}</div>` + foot;
 }
 
-function sfaRangePaint() {
+function sfaRangeBox() { return document.querySelector('#view .sfa-range'); }
+function sfaRangeScope(box) { return (box && box.dataset.sfaRange) || 'staff'; }
+
+function sfaRangePaint(scope) {
   const body = document.querySelector('#view .sfa-range-body');
-  if (body) body.innerHTML = sfaRangeBody();
+  if (body) body.innerHTML = sfaRangeBody(scope);
 }
 
-function sfaRangeUpdate() {
-  const box = document.querySelector('#view .sfa-range');
+function sfaRangeUpdate(scope) {
+  const box = sfaRangeBox();
   if (!box) return;
-  const txt = sfaRangeText();
+  const txt = sfaRangeText(scope);
   const label = box.querySelector('.sfa-range-txt');
   if (label) {
     label.textContent = txt || 'Leave blank to show all dates';
@@ -145,32 +163,38 @@ function sfaRangeUpdate() {
   }
   const clear = box.querySelector('.sfa-range-clear');
   if (clear) clear.classList.toggle('hide', !txt);
-  if (box.classList.contains('open')) sfaRangePaint();
+  if (box.classList.contains('open')) sfaRangePaint(scope);
 }
 
-function sfaRangeFilter() {
-  if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+function sfaRangeFilter(scope) {
+  try {
+    if (scope === 'admin') { if (typeof refreshLogList === 'function') refreshLogList(); }
+    else if (typeof refreshSpLogs === 'function') refreshSpLogs();
+  } catch (e) {}
 }
 
-function sfaRangePick(iso) {
-  if (!sfaLogFrom || sfaLogTo) { sfaLogFrom = iso; sfaLogTo = ''; }
-  else if (iso < sfaLogFrom) { sfaLogTo = sfaLogFrom; sfaLogFrom = iso; }
-  else { sfaLogTo = iso; }
-  sfaRangeUpdate();
-  sfaRangeFilter();
-  const box = document.querySelector('#view .sfa-range');
-  if (box && sfaLogFrom && sfaLogTo) box.classList.remove('open');
+function sfaRangePick(scope, iso) {
+  const r = sfaRangeGet(scope);
+  if (!r.from || r.to) sfaRangeSet(scope, iso, '');
+  else if (iso < r.from) sfaRangeSet(scope, iso, r.from);
+  else sfaRangeSet(scope, r.from, iso);
+  sfaRangeUpdate(scope);
+  sfaRangeFilter(scope);
+  const box = sfaRangeBox();
+  const now = sfaRangeGet(scope);
+  if (box && now.from && now.to) box.classList.remove('open');
 }
 
 document.addEventListener('click', function (ev) {
   const t = ev.target;
   if (!t || !t.closest) return;
-  const box = document.querySelector('#view .sfa-range');
+  const box = sfaRangeBox();
+  const scope = sfaRangeScope(box);
 
   if (t.closest('[data-sfa-range-clear]') || t.closest('[data-sfa-range-clear2]')) {
-    sfaLogFrom = ''; sfaLogTo = '';
-    sfaRangeUpdate();
-    sfaRangeFilter();
+    sfaRangeSet(scope, '', '');
+    sfaRangeUpdate(scope);
+    sfaRangeFilter(scope);
     return;
   }
   if (t.closest('[data-sfa-range-btn]')) {
@@ -178,9 +202,10 @@ document.addEventListener('click', function (ev) {
     const open = box.classList.toggle('open');
     if (open) {
       const now = new Date();
-      sfaRangeMonth = sfaLogFrom ? new Date(Number(sfaLogFrom.slice(0,4)), Number(sfaLogFrom.slice(5,7)) - 1, 1)
-                                 : new Date(now.getFullYear(), now.getMonth(), 1);
-      sfaRangePaint();
+      const from = sfaRangeGet(scope).from;
+      sfaRangeMonth = from ? new Date(Number(from.slice(0,4)), Number(from.slice(5,7)) - 1, 1)
+                           : new Date(now.getFullYear(), now.getMonth(), 1);
+      sfaRangePaint(scope);
     }
     return;
   }
@@ -189,11 +214,42 @@ document.addEventListener('click', function (ev) {
     const delta = Number(nav.dataset.sfaRangeNav) || 0;
     const base = sfaRangeMonth || new Date();
     sfaRangeMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
-    sfaRangePaint();
+    sfaRangePaint(scope);
     return;
   }
   const day = t.closest('[data-sfa-day]');
-  if (day && day.dataset.sfaDay) { sfaRangePick(day.dataset.sfaDay); return; }
+  if (day && day.dataset.sfaDay) { sfaRangePick(scope, day.dataset.sfaDay); return; }
 
   if (box && !t.closest('.sfa-range')) box.classList.remove('open');
 });
+
+/* ---------------- staff activity for Administration > Logs ----------------
+ * One entry per add / edit / delete, kept in STAFF_ACTIVITY so it survives the
+ * staff row being deleted. */
+function sfaActivity(kind, staffName, staffKey, lines) {
+  if (typeof STAFF_ACTIVITY === 'undefined' || !Array.isArray(STAFF_ACTIVITY)) STAFF_ACTIVITY = [];
+  const base = kind === 'add' ? 'Added a new staff member'
+    : kind === 'delete' ? 'Removed a staff member'
+    : 'Edit his/her information on user`s page';
+  STAFF_ACTIVITY.unshift({
+    at: new Date().toISOString(),
+    by: sfaCurrentUser(),
+    kind: kind,
+    staff: staffName || '',
+    key: staffKey || '',
+    act: base + (staffName ? ' — ' + staffName : ''),
+    lines: (Array.isArray(lines) ? lines : []).slice(0, 40),
+  });
+  if (STAFF_ACTIVITY.length > 500) STAFF_ACTIVITY.length = 500;
+}
+
+function sfaActivityLines(staff) {
+  return [
+    'Username: ' + (staff.username || '—'),
+    'User ID: ' + (staff.userId || '—'),
+    'Position: ' + (staff.position || '—'),
+    'Department: ' + (staff.dept || '—'),
+    'Site: ' + (sfaLogValue('site', staff.site) || '—'),
+    'Access: ' + ((staff.access || []).length ? staff.access.join(', ') : '—'),
+  ];
+}

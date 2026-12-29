@@ -175,6 +175,7 @@ function sfaDeleteStaff(id){
   const idx = STAFF.indexOf(s);
   if (idx < 0) { toast('Already removed'); return; }
   const name = s.name;
+  sfaActivity('delete', name, s.username, sfaActivityLines(s));
   STAFF.splice(idx, 1);
   if (Array.isArray(PM_TECHS)) {
     const t = PM_TECHS.indexOf(name);

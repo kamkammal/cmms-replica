@@ -65,6 +65,7 @@ function sfaAddStaff(){
     dateJoin: sfaStaffValue('Date Join') || new Date().toISOString().slice(0, 10),
   };
   STAFF.push(row);
+  sfaActivity('add', name, username, sfaActivityLines(row));
   if (Array.isArray(PM_TECHS) && PM_TECHS.indexOf(name) < 0) PM_TECHS.push(name);
   toast('Staff added — ' + name);
   (async () => {

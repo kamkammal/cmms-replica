@@ -1,0 +1,39 @@
+function logRowsHtml(){
+  const q = (STATE.logQ||'').trim().toLowerCase();
+  const order = STATE.logOrder || 'new';
+  let list = ADMIN_LOG.filter(l=>!q || (l.who+' '+l.act+' '+l.lines.join(' ')+' '+l.at).toLowerCase().includes(q));
+  if(order==='old') list = list.slice().reverse();
+  if(!list.length) return `<div class="empty">No activity matches that search.</div>`;
+  return list.map(l=>`<div class="log-row">
+    <span class="avatar" style="margin-top:1px">${esc(initials(l.who.replace('.',' ')))}</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:10.5px;font-weight:700;color:var(--brand)">${esc(l.who)}</div>
+      <div class="act">${esc(l.act)}</div>
+      ${l.lines.map(x=>`<div class="log-line"><span class="li-ic tint-info" style="width:15px;height:15px;flex:0 0 15px;margin-top:1px">${icon('chev','i')}</span><span>${esc(x)}</span></div>`).join('')}
+    </div>
+    <span class="muted" style="font-size:10.5px;white-space:nowrap;margin-left:10px">${esc(l.at)}</span>
+  </div>`).join('');
+}
+function activityLogs(){
+  return pageHead({crumb:['Administration','Logs'], title:'Staff',
+    sub:'Activity log — Staff administration.',
+    body:`
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-b">
+        <div class="form-grid" style="grid-template-columns:1.5fr 1fr .9fr">
+          ${fld('Search',`<input class="inp" id="logSearch" data-log-q placeholder="Name, activity, or date" value="${esc(STATE.logQ||'')}">`)}
+          ${fld('Date Range',`<input class="inp" placeholder="Leave blank to show all dates">`)}
+          ${fld('Sort by',`<select class="inp" data-log-order><option value="new" ${(STATE.logOrder||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.logOrder==='old'?'selected':''}>Oldest first</option></select>`)}
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;margin-top:13px">
+          <span class="muted" style="font-size:11.5px">Per page</span>
+          <select class="inp-mini"><option>15</option><option>30</option><option>50</option></select>
+          <button class="btn btn-sm btn-primary">${icon('grid')}Table</button>
+          <span class="muted" style="font-size:11.5px;margin-left:auto">Showing 1–${ADMIN_LOG.length} of 2,611 · sample</span>
+        </div>
+      </div>
+    </div>
+    <div id="logList">${logRowsHtml()}</div>
+    <div style="display:flex;justify-content:center;margin-top:6px">
+      <button class="btn btn-sm" data-act="toast" data-msg="Older entries load on scroll in the real build">Load older entries</button></div>`});
+}

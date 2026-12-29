@@ -1,0 +1,58 @@
+function sfaAlogFiltered(){
+  const q = (STATE.logQ || '').trim().toLowerCase();
+  const from = sfaAlogFrom, to = sfaAlogTo;
+  let list = (Array.isArray(STAFF_ACTIVITY) ? STAFF_ACTIVITY : []).slice();
+  list = list.map(e => ({
+    who: e.by || 'System',
+    act: e.act || '',
+    lines: Array.isArray(e.lines) ? e.lines : [],
+    at: sfaLogStamp(e.at),
+    day: String(e.at || '').slice(0, 10),
+  }));
+  if (from) list = list.filter(r => r.day && r.day >= from);
+  if (to) list = list.filter(r => r.day && r.day <= to);
+  if (q) list = list.filter(r => (r.who + ' ' + r.act + ' ' + r.lines.join(' ') + ' ' + r.at).toLowerCase().includes(q));
+  if ((STATE.logOrder || 'new') === 'old') list = list.reverse();
+  return list;
+}
+function logRowsHtml(){
+  const list = sfaAlogFiltered();
+  const total = (Array.isArray(STAFF_ACTIVITY) ? STAFF_ACTIVITY : []).length;
+  if (!list.length) {
+    if (!total) return `<div class="empty">No staff activity recorded yet. Adding, editing or removing a staff member will show up here.</div>`;
+    if (sfaAlogFrom && sfaAlogTo && sfaAlogFrom > sfaAlogTo) return `<div class="empty">The start date is after the end date.</div>`;
+    if (sfaAlogFrom || sfaAlogTo) return `<div class="empty">Nothing logged between ${esc(sfaRangeFmt(sfaAlogFrom) || 'the beginning')} and ${esc(sfaRangeFmt(sfaAlogTo) || 'today')}.</div>`;
+    return `<div class="empty">No activity matches that search.</div>`;
+  }
+  return list.map(l=>`<div class="log-row">
+    <span class="avatar" style="margin-top:1px">${esc(initials(l.who.replace('.',' ')))}</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-size:10.5px;font-weight:700;color:var(--brand)">${esc(l.who)}</div>
+      <div class="act">${esc(l.act)}</div>
+      ${l.lines.map(x=>`<div class="log-line"><span class="li-ic tint-info" style="width:15px;height:15px;flex:0 0 15px;margin-top:1px">${icon('chev','i')}</span><span>${esc(x)}</span></div>`).join('')}
+    </div>
+    <span class="muted" style="font-size:10.5px;white-space:nowrap;margin-left:10px">${esc(l.at)}</span>
+  </div>`).join('');
+}
+function activityLogs(){
+  const rows = sfaAlogFiltered();
+  return pageHead({crumb:['Administration','Logs'], title:'Staff',
+    sub:'Activity log — every staff member added, edited or removed.',
+    body:`
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-b">
+        <div class="form-grid" style="grid-template-columns:1.5fr 1.3fr .9fr">
+          ${fld('Search',`<input class="inp" id="logSearch" data-log-q placeholder="Name, activity, or date" value="${esc(STATE.logQ||'')}">`)}
+          ${fld('Date Range', sfaRangeHtml('admin'))}
+          ${fld('Sort by',`<select class="inp" data-log-order><option value="new" ${(STATE.logOrder||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.logOrder==='old'?'selected':''}>Oldest first</option></select>`)}
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;margin-top:13px">
+          <span class="muted" style="font-size:11.5px">Per page</span>
+          <select class="inp-mini"><option>15</option><option>30</option><option>50</option></select>
+          <button class="btn btn-sm btn-primary">${icon('grid')}Table</button>
+          <span class="muted" id="logCount" style="font-size:11.5px;margin-left:auto">${rows.length ? 'Showing 1–'+rows.length+' of '+rows.length : 'No activity to show'}</span>
+        </div>
+      </div>
+    </div>
+    <div id="logList">${logRowsHtml()}</div>`});
+}

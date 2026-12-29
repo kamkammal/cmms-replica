@@ -1,0 +1,9 @@
+function refreshLogList(){
+  const l = document.getElementById('logList');
+  if(l) l.innerHTML = logRowsHtml();
+  const c = document.getElementById('logCount');
+  if(c){
+    const n = sfaAlogFiltered().length;
+    c.textContent = n ? 'Showing 1–'+n+' of '+n : 'No activity to show';
+  }
+}

@@ -129,6 +129,10 @@ function sfaPickPhoto(key) {
             changes: [{ label: 'Profile photo', from: hadPhoto ? 'Previous photo' : 'None', to: 'New photo' }] });
           if (rec.logs.length > 200) rec.logs.length = 200;
         }
+        if (typeof sfaActivity === 'function') {
+          sfaActivity('edit', rec.name, rec.username,
+            ['Profile photo changed from "' + (hadPhoto ? 'Previous photo' : 'None') + '" to "New photo"']);
+        }
         toast('Photo updated');
         (async () => {
           try { await storeSave(); toast('Saved — profile picture updated'); }
