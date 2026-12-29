@@ -2395,6 +2395,32 @@ html, body {
 .sp-av { overflow: hidden; }
 .sp-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 
+/* ---- Date Range field (one box, two dates) ---- */
+.sfa-range { position: relative; }
+.sfa-range-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; background: #fff; }
+.sfa-range-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfa-range-txt.ph { color: var(--muted); }
+.sfa-range-clear { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; color: var(--muted); flex: none; }
+.sfa-range-clear:hover { background: var(--surface-2); color: var(--ink); }
+.sfa-range-clear.hide { display: none; }
+.sfa-range-pop { display: none; position: absolute; z-index: 65; top: calc(100% + 6px); left: 0; width: 272px; padding: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px rgba(14, 27, 44, .16); }
+.sfa-range.open .sfa-range-pop { display: block; }
+.sfa-range-h { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
+.sfa-range-h b { font-size: 12.5px; }
+.sfa-range-nav { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--ink-2); cursor: pointer; }
+.sfa-range-nav:hover { background: var(--surface-2); }
+.sfa-range-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.sfa-wd { padding: 2px 0; font-size: 10px; font-weight: 650; color: var(--muted); text-align: center; }
+.sfa-day { padding: 6px 0; font-size: 11.5px; text-align: center; border-radius: 7px; color: var(--ink); cursor: pointer; }
+.sfa-day:hover { background: var(--surface-2); }
+.sfa-day.empty, .sfa-day.empty:hover { background: transparent; cursor: default; }
+.sfa-day.today { box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; }
+.sfa-day.in { border-radius: 0; background: var(--brand-soft); color: var(--brand-ink); }
+.sfa-day.edge { background: var(--brand); color: #fff; font-weight: 700; }
+.sfa-range-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); }
+
 </style>
 </head>
 <body>
@@ -11827,7 +11853,7 @@ function spLogRows(s){
   if (!rows.length) {
     if (sfaLogFrom && sfaLogTo && sfaLogFrom > sfaLogTo) return `<div class="empty">The start date is after the end date.</div>`;
     if (!total) return `<div class="empty">No changes recorded yet — edits made on the Edit Staff page will appear here.</div>`;
-    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaLogFrom || 'the beginning')} and ${esc(sfaLogTo || 'today')}.</div>`;
+    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaRangeFmt(sfaLogFrom) || 'the beginning')} and ${esc(sfaRangeFmt(sfaLogTo) || 'today')}.</div>`;
     return `<div class="empty">No activity matches that search.</div>`;
   }
   return rows.map(r=>`<div class="log-row">
@@ -11843,10 +11869,9 @@ function spLogRows(s){
 function spLogsBody(s){
   const rows = sfaLogFiltered(s);
   return `<div class="card" style="margin-bottom:12px"><div class="card-b">
-      <div class="form-grid" style="grid-template-columns:1.3fr 1fr 1fr .9fr">
+      <div class="form-grid" style="grid-template-columns:1.3fr 1.3fr .9fr">
         ${fld('Search',`<input class="inp" data-sp-log-q placeholder="Name, activity, or date" value="${esc(STATE.spLogQ||'')}">`)}
-        ${fld('From',`<input class="inp" type="date" data-sp-log-from value="${esc(sfaLogFrom)}">`)}
-        ${fld('To',`<input class="inp" type="date" data-sp-log-to value="${esc(sfaLogTo)}">`)}
+        ${fld('Date Range', sfaRangeHtml())}
         ${fld('Sort by',`<select class="inp" data-sp-log-sort><option value="new" ${(STATE.spLogSort||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.spLogSort==='old'?'selected':''}>Oldest first</option></select>`)}
       </div>
       <div class="sp-logmeta">
@@ -17259,30 +17284,148 @@ function sfaLogStaffEdit(staff, next) {
   return true;
 }
 
-/* the date pickers narrow the list without re-rendering the whole page, so the
- * dates you picked stay in the fields */
-document.addEventListener('input', function (ev) {
-  const el = ev.target;
-  if (!el || !el.dataset) return;
-  if (el.dataset.spLogFrom !== undefined) {
-    sfaLogFrom = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+/* ---------------- the Date Range field: one box, two dates ----------------
+ * A native date input cannot hold a range, so this is a small calendar popover:
+ * click the field, pick the start day, pick the end day, and the box reads
+ * "02 Dec 2026 - 04 Dec 2026". The x clears it, and an empty box means every
+ * date is shown. */
+var sfaRangeMonth = null;
+
+function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
+function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
+function sfaRangeISO(d) { return d.getFullYear() + '-' + sfaRangePad(d.getMonth() + 1) + '-' + sfaRangePad(d.getDate()); }
+
+function sfaRangeFmt(iso) {
+  if (!iso) return '';
+  const parts = String(iso).split('-');
+  if (parts.length !== 3) return String(iso);
+  const d = Number(parts[2]), m = Number(parts[1]) - 1, y = Number(parts[0]);
+  return sfaRangePad(d) + ' ' + sfaRangeMonths()[m] + ' ' + y;
+}
+
+function sfaRangeText() {
+  if (!sfaLogFrom && !sfaLogTo) return '';
+  if (sfaLogFrom && sfaLogTo) return sfaRangeFmt(sfaLogFrom) + ' - ' + sfaRangeFmt(sfaLogTo);
+  if (sfaLogFrom) return sfaRangeFmt(sfaLogFrom) + ' - …';
+  return '… - ' + sfaRangeFmt(sfaLogTo);
+}
+
+function sfaRangeHtml() {
+  const txt = sfaRangeText();
+  return `<div class="sfa-range" data-sfa-range>
+      <button type="button" class="inp sfa-range-btn" data-sfa-range-btn>
+        <span class="sfa-range-txt${txt ? '' : ' ph'}">${esc(txt || 'Leave blank to show all dates')}</span>
+        <span class="sfa-range-clear${txt ? '' : ' hide'}" data-sfa-range-clear title="Clear dates">${icon('x','i')}</span>
+      </button>
+      <div class="sfa-range-pop"><div class="sfa-range-body"></div></div>
+    </div>`;
+}
+
+function sfaRangeBody() {
+  if (!sfaRangeMonth) {
+    const now = new Date();
+    sfaRangeMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  const year = sfaRangeMonth.getFullYear();
+  const month = sfaRangeMonth.getMonth();
+  const first = new Date(year, month, 1);
+  const lead = (first.getDay() + 6) % 7;            /* Monday first */
+  const total = new Date(year, month + 1, 0).getDate();
+  const todayISO = sfaRangeISO(new Date());
+
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span class="sfa-day empty"></span>');
+  for (let d = 1; d <= total; d++) {
+    const iso = sfaRangeISO(new Date(year, month, d));
+    const cls = ['sfa-day'];
+    if (iso === sfaLogFrom || iso === sfaLogTo) cls.push('edge');
+    else if (sfaLogFrom && sfaLogTo && iso > sfaLogFrom && iso < sfaLogTo) cls.push('in');
+    if (iso === todayISO) cls.push('today');
+    cells.push(`<span class="${cls.join(' ')}" data-sfa-day="${iso}">${d}</span>`);
+  }
+
+  const head = `<div class="sfa-range-h">
+      <button type="button" class="sfa-range-nav" data-sfa-range-nav="-1">${icon('chev-l','i')}</button>
+      <b>${sfaRangeMonths()[month]} ${year}</b>
+      <button type="button" class="sfa-range-nav" data-sfa-range-nav="1">${icon('chev','i')}</button>
+    </div>`;
+  const week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="sfa-wd">${x}</span>`).join('');
+  const hint = sfaLogFrom ? (sfaLogTo ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
+  const foot = `<div class="sfa-range-f">
+      <span class="muted" style="font-size:11px">${esc(hint)}</span>
+      <button type="button" class="btn btn-sm" data-sfa-range-clear2>Clear</button>
+    </div>`;
+
+  return head + `<div class="sfa-range-grid">${week}${cells.join('')}</div>` + foot;
+}
+
+function sfaRangePaint() {
+  const body = document.querySelector('#view .sfa-range-body');
+  if (body) body.innerHTML = sfaRangeBody();
+}
+
+function sfaRangeUpdate() {
+  const box = document.querySelector('#view .sfa-range');
+  if (!box) return;
+  const txt = sfaRangeText();
+  const label = box.querySelector('.sfa-range-txt');
+  if (label) {
+    label.textContent = txt || 'Leave blank to show all dates';
+    label.classList.toggle('ph', !txt);
+  }
+  const clear = box.querySelector('.sfa-range-clear');
+  if (clear) clear.classList.toggle('hide', !txt);
+  if (box.classList.contains('open')) sfaRangePaint();
+}
+
+function sfaRangeFilter() {
+  if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+}
+
+function sfaRangePick(iso) {
+  if (!sfaLogFrom || sfaLogTo) { sfaLogFrom = iso; sfaLogTo = ''; }
+  else if (iso < sfaLogFrom) { sfaLogTo = sfaLogFrom; sfaLogFrom = iso; }
+  else { sfaLogTo = iso; }
+  sfaRangeUpdate();
+  sfaRangeFilter();
+  const box = document.querySelector('#view .sfa-range');
+  if (box && sfaLogFrom && sfaLogTo) box.classList.remove('open');
+}
+
+document.addEventListener('click', function (ev) {
+  const t = ev.target;
+  if (!t || !t.closest) return;
+  const box = document.querySelector('#view .sfa-range');
+
+  if (t.closest('[data-sfa-range-clear]') || t.closest('[data-sfa-range-clear2]')) {
+    sfaLogFrom = ''; sfaLogTo = '';
+    sfaRangeUpdate();
+    sfaRangeFilter();
     return;
   }
-  if (el.dataset.spLogTo !== undefined) {
-    sfaLogTo = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  if (t.closest('[data-sfa-range-btn]')) {
+    if (!box) return;
+    const open = box.classList.toggle('open');
+    if (open) {
+      const now = new Date();
+      sfaRangeMonth = sfaLogFrom ? new Date(Number(sfaLogFrom.slice(0,4)), Number(sfaLogFrom.slice(5,7)) - 1, 1)
+                                 : new Date(now.getFullYear(), now.getMonth(), 1);
+      sfaRangePaint();
+    }
+    return;
   }
-});
+  const nav = t.closest('[data-sfa-range-nav]');
+  if (nav && box) {
+    const delta = Number(nav.dataset.sfaRangeNav) || 0;
+    const base = sfaRangeMonth || new Date();
+    sfaRangeMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+    sfaRangePaint();
+    return;
+  }
+  const day = t.closest('[data-sfa-day]');
+  if (day && day.dataset.sfaDay) { sfaRangePick(day.dataset.sfaDay); return; }
 
-document.addEventListener('change', function (ev) {
-  const el = ev.target;
-  if (!el || !el.dataset) return;
-  if (el.dataset.spLogFrom !== undefined || el.dataset.spLogTo !== undefined) {
-    if (el.dataset.spLogFrom !== undefined) sfaLogFrom = el.value || '';
-    else sfaLogTo = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
-  }
+  if (box && !t.closest('.sfa-range')) box.classList.remove('open');
 });
 
 </script>

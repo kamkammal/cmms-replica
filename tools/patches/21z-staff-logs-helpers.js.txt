@@ -54,28 +54,146 @@ function sfaLogStaffEdit(staff, next) {
   return true;
 }
 
-/* the date pickers narrow the list without re-rendering the whole page, so the
- * dates you picked stay in the fields */
-document.addEventListener('input', function (ev) {
-  const el = ev.target;
-  if (!el || !el.dataset) return;
-  if (el.dataset.spLogFrom !== undefined) {
-    sfaLogFrom = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+/* ---------------- the Date Range field: one box, two dates ----------------
+ * A native date input cannot hold a range, so this is a small calendar popover:
+ * click the field, pick the start day, pick the end day, and the box reads
+ * "02 Dec 2026 - 04 Dec 2026". The x clears it, and an empty box means every
+ * date is shown. */
+var sfaRangeMonth = null;
+
+function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
+function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
+function sfaRangeISO(d) { return d.getFullYear() + '-' + sfaRangePad(d.getMonth() + 1) + '-' + sfaRangePad(d.getDate()); }
+
+function sfaRangeFmt(iso) {
+  if (!iso) return '';
+  const parts = String(iso).split('-');
+  if (parts.length !== 3) return String(iso);
+  const d = Number(parts[2]), m = Number(parts[1]) - 1, y = Number(parts[0]);
+  return sfaRangePad(d) + ' ' + sfaRangeMonths()[m] + ' ' + y;
+}
+
+function sfaRangeText() {
+  if (!sfaLogFrom && !sfaLogTo) return '';
+  if (sfaLogFrom && sfaLogTo) return sfaRangeFmt(sfaLogFrom) + ' - ' + sfaRangeFmt(sfaLogTo);
+  if (sfaLogFrom) return sfaRangeFmt(sfaLogFrom) + ' - …';
+  return '… - ' + sfaRangeFmt(sfaLogTo);
+}
+
+function sfaRangeHtml() {
+  const txt = sfaRangeText();
+  return `<div class="sfa-range" data-sfa-range>
+      <button type="button" class="inp sfa-range-btn" data-sfa-range-btn>
+        <span class="sfa-range-txt${txt ? '' : ' ph'}">${esc(txt || 'Leave blank to show all dates')}</span>
+        <span class="sfa-range-clear${txt ? '' : ' hide'}" data-sfa-range-clear title="Clear dates">${icon('x','i')}</span>
+      </button>
+      <div class="sfa-range-pop"><div class="sfa-range-body"></div></div>
+    </div>`;
+}
+
+function sfaRangeBody() {
+  if (!sfaRangeMonth) {
+    const now = new Date();
+    sfaRangeMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  const year = sfaRangeMonth.getFullYear();
+  const month = sfaRangeMonth.getMonth();
+  const first = new Date(year, month, 1);
+  const lead = (first.getDay() + 6) % 7;            /* Monday first */
+  const total = new Date(year, month + 1, 0).getDate();
+  const todayISO = sfaRangeISO(new Date());
+
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span class="sfa-day empty"></span>');
+  for (let d = 1; d <= total; d++) {
+    const iso = sfaRangeISO(new Date(year, month, d));
+    const cls = ['sfa-day'];
+    if (iso === sfaLogFrom || iso === sfaLogTo) cls.push('edge');
+    else if (sfaLogFrom && sfaLogTo && iso > sfaLogFrom && iso < sfaLogTo) cls.push('in');
+    if (iso === todayISO) cls.push('today');
+    cells.push(`<span class="${cls.join(' ')}" data-sfa-day="${iso}">${d}</span>`);
+  }
+
+  const head = `<div class="sfa-range-h">
+      <button type="button" class="sfa-range-nav" data-sfa-range-nav="-1">${icon('chev-l','i')}</button>
+      <b>${sfaRangeMonths()[month]} ${year}</b>
+      <button type="button" class="sfa-range-nav" data-sfa-range-nav="1">${icon('chev','i')}</button>
+    </div>`;
+  const week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="sfa-wd">${x}</span>`).join('');
+  const hint = sfaLogFrom ? (sfaLogTo ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
+  const foot = `<div class="sfa-range-f">
+      <span class="muted" style="font-size:11px">${esc(hint)}</span>
+      <button type="button" class="btn btn-sm" data-sfa-range-clear2>Clear</button>
+    </div>`;
+
+  return head + `<div class="sfa-range-grid">${week}${cells.join('')}</div>` + foot;
+}
+
+function sfaRangePaint() {
+  const body = document.querySelector('#view .sfa-range-body');
+  if (body) body.innerHTML = sfaRangeBody();
+}
+
+function sfaRangeUpdate() {
+  const box = document.querySelector('#view .sfa-range');
+  if (!box) return;
+  const txt = sfaRangeText();
+  const label = box.querySelector('.sfa-range-txt');
+  if (label) {
+    label.textContent = txt || 'Leave blank to show all dates';
+    label.classList.toggle('ph', !txt);
+  }
+  const clear = box.querySelector('.sfa-range-clear');
+  if (clear) clear.classList.toggle('hide', !txt);
+  if (box.classList.contains('open')) sfaRangePaint();
+}
+
+function sfaRangeFilter() {
+  if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+}
+
+function sfaRangePick(iso) {
+  if (!sfaLogFrom || sfaLogTo) { sfaLogFrom = iso; sfaLogTo = ''; }
+  else if (iso < sfaLogFrom) { sfaLogTo = sfaLogFrom; sfaLogFrom = iso; }
+  else { sfaLogTo = iso; }
+  sfaRangeUpdate();
+  sfaRangeFilter();
+  const box = document.querySelector('#view .sfa-range');
+  if (box && sfaLogFrom && sfaLogTo) box.classList.remove('open');
+}
+
+document.addEventListener('click', function (ev) {
+  const t = ev.target;
+  if (!t || !t.closest) return;
+  const box = document.querySelector('#view .sfa-range');
+
+  if (t.closest('[data-sfa-range-clear]') || t.closest('[data-sfa-range-clear2]')) {
+    sfaLogFrom = ''; sfaLogTo = '';
+    sfaRangeUpdate();
+    sfaRangeFilter();
     return;
   }
-  if (el.dataset.spLogTo !== undefined) {
-    sfaLogTo = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
+  if (t.closest('[data-sfa-range-btn]')) {
+    if (!box) return;
+    const open = box.classList.toggle('open');
+    if (open) {
+      const now = new Date();
+      sfaRangeMonth = sfaLogFrom ? new Date(Number(sfaLogFrom.slice(0,4)), Number(sfaLogFrom.slice(5,7)) - 1, 1)
+                                 : new Date(now.getFullYear(), now.getMonth(), 1);
+      sfaRangePaint();
+    }
+    return;
   }
-});
+  const nav = t.closest('[data-sfa-range-nav]');
+  if (nav && box) {
+    const delta = Number(nav.dataset.sfaRangeNav) || 0;
+    const base = sfaRangeMonth || new Date();
+    sfaRangeMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+    sfaRangePaint();
+    return;
+  }
+  const day = t.closest('[data-sfa-day]');
+  if (day && day.dataset.sfaDay) { sfaRangePick(day.dataset.sfaDay); return; }
 
-document.addEventListener('change', function (ev) {
-  const el = ev.target;
-  if (!el || !el.dataset) return;
-  if (el.dataset.spLogFrom !== undefined || el.dataset.spLogTo !== undefined) {
-    if (el.dataset.spLogFrom !== undefined) sfaLogFrom = el.value || '';
-    else sfaLogTo = el.value || '';
-    if (typeof refreshSpLogs === 'function') { try { refreshSpLogs(); } catch (e) {} }
-  }
+  if (box && !t.closest('.sfa-range')) box.classList.remove('open');
 });

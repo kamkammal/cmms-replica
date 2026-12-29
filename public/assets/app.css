@@ -2384,3 +2384,29 @@ html, body {
 .sp-av-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .sp-av { overflow: hidden; }
 .sp-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+/* ---- Date Range field (one box, two dates) ---- */
+.sfa-range { position: relative; }
+.sfa-range-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; background: #fff; }
+.sfa-range-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfa-range-txt.ph { color: var(--muted); }
+.sfa-range-clear { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; color: var(--muted); flex: none; }
+.sfa-range-clear:hover { background: var(--surface-2); color: var(--ink); }
+.sfa-range-clear.hide { display: none; }
+.sfa-range-pop { display: none; position: absolute; z-index: 65; top: calc(100% + 6px); left: 0; width: 272px; padding: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px rgba(14, 27, 44, .16); }
+.sfa-range.open .sfa-range-pop { display: block; }
+.sfa-range-h { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
+.sfa-range-h b { font-size: 12.5px; }
+.sfa-range-nav { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--ink-2); cursor: pointer; }
+.sfa-range-nav:hover { background: var(--surface-2); }
+.sfa-range-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.sfa-wd { padding: 2px 0; font-size: 10px; font-weight: 650; color: var(--muted); text-align: center; }
+.sfa-day { padding: 6px 0; font-size: 11.5px; text-align: center; border-radius: 7px; color: var(--ink); cursor: pointer; }
+.sfa-day:hover { background: var(--surface-2); }
+.sfa-day.empty, .sfa-day.empty:hover { background: transparent; cursor: default; }
+.sfa-day.today { box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; }
+.sfa-day.in { border-radius: 0; background: var(--brand-soft); color: var(--brand-ink); }
+.sfa-day.edge { background: var(--brand); color: #fff; font-weight: 700; }
+.sfa-range-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); }

@@ -48,7 +48,7 @@ function spLogRows(s){
   if (!rows.length) {
     if (sfaLogFrom && sfaLogTo && sfaLogFrom > sfaLogTo) return `<div class="empty">The start date is after the end date.</div>`;
     if (!total) return `<div class="empty">No changes recorded yet — edits made on the Edit Staff page will appear here.</div>`;
-    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaLogFrom || 'the beginning')} and ${esc(sfaLogTo || 'today')}.</div>`;
+    if (sfaLogFrom || sfaLogTo) return `<div class="empty">Nothing logged between ${esc(sfaRangeFmt(sfaLogFrom) || 'the beginning')} and ${esc(sfaRangeFmt(sfaLogTo) || 'today')}.</div>`;
     return `<div class="empty">No activity matches that search.</div>`;
   }
   return rows.map(r=>`<div class="log-row">
@@ -64,10 +64,9 @@ function spLogRows(s){
 function spLogsBody(s){
   const rows = sfaLogFiltered(s);
   return `<div class="card" style="margin-bottom:12px"><div class="card-b">
-      <div class="form-grid" style="grid-template-columns:1.3fr 1fr 1fr .9fr">
+      <div class="form-grid" style="grid-template-columns:1.3fr 1.3fr .9fr">
         ${fld('Search',`<input class="inp" data-sp-log-q placeholder="Name, activity, or date" value="${esc(STATE.spLogQ||'')}">`)}
-        ${fld('From',`<input class="inp" type="date" data-sp-log-from value="${esc(sfaLogFrom)}">`)}
-        ${fld('To',`<input class="inp" type="date" data-sp-log-to value="${esc(sfaLogTo)}">`)}
+        ${fld('Date Range', sfaRangeHtml())}
         ${fld('Sort by',`<select class="inp" data-sp-log-sort><option value="new" ${(STATE.spLogSort||'new')==='new'?'selected':''}>Newest first</option><option value="old" ${STATE.spLogSort==='old'?'selected':''}>Oldest first</option></select>`)}
       </div>
       <div class="sp-logmeta">
