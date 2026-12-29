@@ -459,6 +459,21 @@ export async function handleAuth(request, env, url) {
       rec.status = body.status === 'disabled' ? 'disabled' : 'active';
       rec.epoch = (rec.epoch || 1) + 1; // kick any open session
     }
+    /* identity fields: which person this account is. Changing these never touches the
+       password, so a mis-mapped account can be fixed without issuing a new one. */
+    if (typeof body.name === 'string' && body.name.trim()) rec.name = body.name.trim();
+    if (typeof body.staff === 'string' && body.staff.trim()) rec.staff = body.staff.trim();
+    if (typeof body.position === 'string') rec.position = body.position.trim();
+    if (typeof body.dept === 'string') rec.dept = body.dept.trim();
+
+    // a role change must take effect in any open browser, so it forces a fresh sign-in
+    if (body.role === 'admin' || body.role === 'member') {
+      if (rec.role !== body.role) {
+        rec.role = body.role;
+        rec.epoch = (rec.epoch || 1) + 1;
+      }
+    }
+
     if (body.password) {
       const problem = passwordProblem(String(body.password), minPasswordLength(rec.iterations || iterationsOf(env)));
       if (problem) return fail(400, problem);

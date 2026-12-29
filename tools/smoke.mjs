@@ -124,6 +124,22 @@ async function main() {
   const del = await fetch(`${base}/api/files/${id}`, { method: 'DELETE', headers: { Cookie: cookie } });
   check('attachment delete', del.ok);
 
+  // remove the probe again: PUT with null deletes a container. Deployments older than
+  // this version ignore it, so report rather than fail — the marker is inert either way.
+  const cleanup = await api('/api/state', {
+    method: 'PUT',
+    json: { baseVersion: after.data.version, at: Date.now(), d: { [probeKey]: null } },
+  });
+  const post = await api('/api/state');
+  const probeGone = !(post.data && post.data.d && probeKey in post.data.d);
+  if (probeGone) {
+    check('the test marker is cleaned up', true, `version ${post.data.version}`);
+  } else {
+    console.log('  NOTE  the test marker could not be removed — this deployment predates');
+    console.log('        container removal. It is ignored by the app and harmless; the');
+    console.log('        marker disappears once the Worker is redeployed.');
+  }
+
   const logout = await api('/api/auth/logout', { method: 'POST' });
   const afterLogout = await fetch(base + '/api/state', { headers: { Cookie: cookie } });
   check('sign-out ends the session', logout.res.ok && afterLogout.status === 401, `status=${afterLogout.status}`);

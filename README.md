@@ -110,6 +110,7 @@ thin client for it, so it works against local dev and production alike:
 ```bash
 node tools/users.mjs list
 node tools/users.mjs add --username suresh.k --name "Suresh Kumar" --staff suresh.k --password 'Welcome@2026!'
+node tools/users.mjs update --username suresh.k --staff suresh.k --name "Suresh Kumar"
 node tools/users.mjs reset --username suresh.k --password 'Another@2026!'
 node tools/users.mjs disable --username suresh.k
 
@@ -124,6 +125,11 @@ and a digit while `PBKDF2_ITERATIONS` is below 50 000, 8+ above it.
 register, so the header, profile and "reported by" fields show that person. An account
 with no matching staff row still works: the Worker returns the display name with the
 session and the app uses it directly.
+
+`update` repairs an existing account's identity — `--name`, `--staff`, `--position`,
+`--dept`, `--role` — without touching the password, so a mis-mapped account is fixed
+without issuing a new one. Changing `--role` bumps the account's session epoch: any open
+browser is asked to sign in again, because admin rights must not linger in a stale tab.
 
 Two roles: `admin` (can reset the shared workspace, manage accounts) and `member`.
 Both read and write the same workspace — that is what "one shared workspace" means here.
@@ -153,6 +159,9 @@ whether the caller was stale.
 * Two people editing **different screens** at once: both changes survive.
 * Two people editing the **same container** at once: last write wins for that container,
   and the client shows a "reload to pick up their changes" notice.
+* Sending a container as `null` deletes it (and its `meta` entry) — the only way to drop a
+  stale screen without writing an empty one in its place. A delete of something that isn't
+  there changes nothing and does not bump the version.
 * The version counter, `updatedBy` and per-container `meta` give you an audit trail in R2.
 
 Sync is debounced (900 ms), retried with backoff, and flushed on tab hide/unload with

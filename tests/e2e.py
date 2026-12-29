@@ -36,6 +36,15 @@ def session_cookie(ctx):
     return None
 
 
+def api_me(cookie):
+    """Who the server thinks this session is — the source of truth for the header."""
+    req = urllib.request.Request(BASE + "/api/auth/me")
+    if cookie:
+        req.add_header("Cookie", cookie)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)["user"]
+
+
 def api_state(cookie):
     req = urllib.request.Request(BASE + "/api/state")
     req.add_header("Cookie", cookie)
@@ -74,7 +83,9 @@ def main():
         check("dashboard renders after sign-in", page.is_visible("#shell"))
         check("sign-in overlay is gone", page.eval_on_selector("#authHost", "n => n.hidden"))
         body_text = page.inner_text("body")
-        check("header shows the signed-in user", "Tan Wei Ming" in body_text)
+        # don't hard-code a persona: the header must show whoever /auth/me reports
+        admin = api_me(session_cookie(ctx))
+        check("header shows the signed-in user", admin["name"] in body_text, admin["name"])
         check("sidebar is populated", "Preventive" in body_text and "Assets" in body_text)
         page.screenshot(path="/tmp/shot-2-dashboard.png")
 
@@ -141,7 +152,8 @@ def main():
         page2.wait_for_load_state("networkidle")
         time.sleep(1.6)
         check("the app opens after the password change", page2.is_visible("#shell"))
-        check("header shows the member's own identity", "Suresh Kumar" in page2.inner_text("body"))
+        member = api_me(session_cookie(ctx2))
+        check("header shows the member's own identity", member["name"] in page2.inner_text("body"), member["name"])
         page2.screenshot(path="/tmp/shot-5-member.png")
 
         # ---------- 10. two people, two browsers, one workspace ----------

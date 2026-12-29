@@ -8,6 +8,7 @@
  *
  *   node tools/users.mjs list
  *   node tools/users.mjs add     --username suresh.k --name "Suresh Kumar" --staff suresh.k --password 'Welcome@2026!'
+ *   node tools/users.mjs update  --username suresh.k --staff suresh.k --name "Suresh Kumar"
  *   node tools/users.mjs reset   --username suresh.k --password 'Another@2026!'
  *   node tools/users.mjs disable --username suresh.k
  *   node tools/users.mjs enable  --username suresh.k
@@ -108,6 +109,19 @@ async function main() {
       },
     });
     console.log(`created ${user.username} (${user.role})${user.mustChange ? ' — must change password at first sign-in' : ''}`);
+    return;
+  }
+
+  if (['update', 'set'].includes(command)) {
+    if (!args.username) throw new Error('update needs --username');
+    const body = {};
+    ['name', 'staff', 'position', 'dept', 'role'].forEach((field) => {
+      if (args[field] !== undefined) body[field] = args[field];
+    });
+    if (!Object.keys(body).length) throw new Error('update needs at least one of --name --staff --position --dept --role');
+    const { user } = await api('/api/admin/users/' + encodeURIComponent(args.username), { method: 'POST', body });
+    console.log(`updated ${user.username} — ${user.name} · staff:${user.staff}${user.role === 'admin' ? ' · admin' : ''}`
+      + `${body.role ? ' (any open session will be asked to sign in again)' : ''}`);
     return;
   }
 

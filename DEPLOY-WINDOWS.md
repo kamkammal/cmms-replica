@@ -326,10 +326,16 @@ Useful follow-ups (same `--url … --admin … --admin-password …` prefix as a
 
 ```powershell
 node tools/users.mjs --url … --admin admin --admin-password "…" list
+node tools/users.mjs --url … --admin admin --admin-password "…" update --username suresh.k --staff suresh.k --name "Suresh Kumar"
 node tools/users.mjs --url … --admin admin --admin-password "…" reset --username suresh.k --password "Another@2026!"
 node tools/users.mjs --url … --admin admin --admin-password "…" disable --username suresh.k
 node tools/users.mjs --url … --admin admin --admin-password "…" enable  --username suresh.k
 ```
+
+`update` fixes who an account *is* — name, staff row, position, department, role — without
+changing the password. That is how you correct the "Tan Wei Ming" header described in
+Step 7: `update --username admin --name "Akmal Faiz" --staff akmal.faiz`. Changing `--role`
+signs that person out so the new rights take effect.
 
 Two roles: **admin** can reset the shared workspace and manage accounts; **member** can do
 all the day-to-day work. Everyone shares **one** set of work orders — that's by design, so
@@ -346,7 +352,7 @@ downloads a file, cleans up:
 node tools/smoke.mjs --url https://mcube-cmms.your-name.workers.dev --username admin --password "YOUR-NEW-ADMIN-PASSWORD"
 ```
 
-✔ **`15 passed, 0 failed`**
+✔ **`16 passed, 0 failed`**
 
 **Back up your whole dataset** (one file — everything lives in it):
 
@@ -405,7 +411,7 @@ Print this, tick as you go.
 - [ ] **6.** `npm run deploy` → URL copied
 - [ ] **7.** Site loads · `/api/health` says `"storage":"r2"` · signed in and password changed
 - [ ] **8.** First colleague added, temporary password sent
-- [ ] **9.** `node tools/smoke.mjs …` → 15 passed · backup file made
+- [ ] **9.** `node tools/smoke.mjs …` → 16 passed · backup file made
 
 ---
 

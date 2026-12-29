@@ -156,6 +156,7 @@ See who exists, or switch someone off:
 
 ```bash
 node tools/users.mjs --url … --admin admin --admin-password '…' list
+node tools/users.mjs --url … --admin admin --admin-password '…' update --username suresh.k --staff suresh.k --name "Suresh Kumar"
 node tools/users.mjs --url … --admin admin --admin-password '…' disable --username suresh.k
 ```
 
@@ -171,8 +172,9 @@ node tools/smoke.mjs --url https://mcube-cmms.your-name.workers.dev \
   --username admin --password 'YOUR-ADMIN-PASSWORD'
 ```
 
-You want **`15 passed, 0 failed`**. It signs in, writes a probe value, uploads and downloads
-a test file, then cleans up — safe to run any time, including on the live site.
+You want **`16 passed, 0 failed`**. It signs in, writes a probe value, uploads and downloads
+a test file, then removes everything it created — safe to run any time, including on the
+live site.
 
 ---
 
@@ -247,7 +249,7 @@ Notes for this mode:
 - [ ] `https://…` shows the sign-in screen, and `/api/health` says `"storage":"r2"`
 - [ ] you signed in as `admin` and set your own 12+ character password
 - [ ] `node tools/users.mjs … list` shows your team
-- [ ] `node tools/smoke.mjs …` prints `15 passed, 0 failed` (Path A)
+- [ ] `node tools/smoke.mjs …` prints `16 passed, 0 failed` (Path A)
 - [ ] two different browsers see the same work orders
 - [ ] a backup command has produced a file
 

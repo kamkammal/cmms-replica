@@ -102,6 +102,16 @@ export async function handleState(request, env, url, user) {
         // who is signed in belongs to the browser session, never to the workspace
         if (k === 'AUTH') continue;
         const v = incoming[k];
+        // null removes the container again (used by the smoke test's self-cleanup, and by
+        // anything that has to drop a stale screen without inventing an empty value)
+        if (v === null) {
+          if (k in state.d) {
+            delete state.d[k];
+            delete state.meta[k];
+            accepted++;
+          }
+          continue;
+        }
         if (typeof v !== 'string') continue;
         if (v.length > MAX_BODY_BYTES) return fail(413, `Container ${k} is too large.`);
         state.d[k] = v;

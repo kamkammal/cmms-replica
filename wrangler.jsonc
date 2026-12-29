@@ -29,7 +29,7 @@
   "r2_buckets": [
     {
       "binding": "STATE_BUCKET",
-      "bucket_name": "cmms-replica-storage-r2"
+      "bucket_name": "mcube-cmms"
     }
   ],
 
