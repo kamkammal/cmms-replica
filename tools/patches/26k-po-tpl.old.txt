@@ -1,0 +1,2 @@
+  const curated = TEMPLATES.filter(t=>!t.sites);
+  return curated.find(t=>t.site===r.site) || curated.find(t=>t.tasks.length<=17) || curated[0] || TEMPLATES[0];

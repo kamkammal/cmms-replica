@@ -1,0 +1,25 @@
+    case 'cat-add': openCatAdd(); break;
+    case 'cat-save': saveCat(); break;
+    case 'cat-page': CAT.page = Math.max(1, parseInt(el.dataset.p,10)||1); refreshCat(); break;
+    case 'cat-sort': {
+      CAT.dir = CAT.sort===el.dataset.k ? -CAT.dir : 1; CAT.sort = el.dataset.k;
+      refreshCat(); break;
+    }
+    case 'cat-check': {
+      if(el.checked) CAT.sel.add(parseInt(el.dataset.no,10)); else CAT.sel.delete(parseInt(el.dataset.no,10));
+      refreshCat(); break;
+    }
+    case 'cat-all': {
+      const rows = catFiltered().slice((CAT.page-1)*CAT.size, (CAT.page-1)*CAT.size+CAT.size);
+      if(el.checked) rows.forEach(r=>CAT.sel.add(r.no)); else rows.forEach(r=>CAT.sel.delete(r.no));
+      refreshCat(); break;
+    }
+    case 'cat-bulk': {
+      if(!CAT.sel.size){ toast('Select at least one category first'); break; }
+      const n = CAT.sel.size;
+      CATEGORY_ROWS = CATEGORY_ROWS.filter(c=>!CAT.sel.has(c.no));
+      CATEGORY_ROWS.forEach((c,i)=>{ c.no = i+1; });
+      CAT.sel.clear(); CAT.page = 1;
+      toast(n+' categor'+(n>1?'ies':'y')+' deleted'); refreshCat(); break;
+    }
+

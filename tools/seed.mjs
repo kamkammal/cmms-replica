@@ -117,8 +117,6 @@ const SETTINGS_LISTS = {
   MC_CLIENTS: '[]',
   MC_ROWS: '{}',
   TEMPLATES: '[]',
-  CATEGORY_ROWS: '[]',
-  CAT_NAMES: '[]',
   TASKS: '[]',
   TASK_POOL: '[]',
 };
@@ -252,7 +250,7 @@ async function main() {
   const kept = [
     ['Settings → sites', 'SET_SITES'], ['Settings → departments', 'SET_DEPARTMENTS'],
     ['Settings → positions', 'SET_POSITIONS'], ['Settings → access tiers', 'ACCESS_TIERS'],
-    ['Settings → problem categories', 'CATEGORY_ROWS'], ['Settings → checklist templates', 'TEMPLATES'],
+    ['Settings → work order checklists', 'TEMPLATES'],
     ['Settings → clients', 'MC_CLIENTS'],
   ].filter(([, k]) => !(k in plan) && d[k] !== undefined);
   if (kept.length) {

@@ -1,0 +1,5 @@
+  const curated = TEMPLATES.filter(t=>t && t.tasks && t.tasks.length);
+  const want = String((r && r.site) || '').toLowerCase();
+  const fits = t => (t.sites||[]).some(s=>s.toLowerCase()===want)
+    || String(t.site||'').toLowerCase().split(', ').includes(want);
+  return curated.find(fits) || curated.find(t=>t.tasks.length<=17) || curated[0] || TEMPLATES[0];

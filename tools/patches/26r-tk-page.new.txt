@@ -1,0 +1,2 @@
+    case 'tk-page': TKV.page = Math.max(1, parseInt(el.dataset.p,10)||1); refreshTk(); break;
+    case 'op-add': openOption(null); break;

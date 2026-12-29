@@ -1,0 +1,7 @@
+  if(e.target.dataset.tkQ!==undefined){
+    TKV.q = e.target.value; TKV.page = 1;
+    clearTimeout(window.__tkq);
+    window.__tkq = setTimeout(refreshTk, 160);
+    return;
+  }
+  if(e.target.dataset.gsQ!==undefined){

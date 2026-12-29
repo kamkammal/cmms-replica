@@ -1,0 +1,2 @@
+  if(t==='option') return optionPanel();
+  if(t==='category') return categoryPanel();

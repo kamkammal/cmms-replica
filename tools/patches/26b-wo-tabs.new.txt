@@ -1,0 +1,1 @@
+const WO_TABS = [['checklist','Checklist'],['types','Task Types'],['task','Task'],['option','Multiple Option']];

@@ -1,0 +1,1 @@
+function tplDefaultType(){ return (TASK_TYPES.find(t=>t.id==='text') || TASK_TYPES[0]).l; }

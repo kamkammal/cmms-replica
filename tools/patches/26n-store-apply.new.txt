@@ -1,0 +1,5 @@
+    else storeRevive(refs[k], val);
+  }
+  /* the four Work Order Template lists are seeded from the client's sheet */
+  try{ tplSeedWorkOrders(); }catch(e){}
+}

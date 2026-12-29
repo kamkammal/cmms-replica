@@ -1,0 +1,94 @@
+const CAT_NAMES = [
+  'AC Too Cold','AC Warm','Additional Service','Bad Air Change','Blocked/ Clogged','Coil Corrosion',
+  'Component / Assembly Missing','Damaged/ Torn','Dirty/ Stains','Error Code Displayed','Faulty','General',
+  'Humidity High','Humidity Low','Ice Formation','Loose Wiring','Motor Failure','No Cooling','No Display',
+  'Noisy Operation','Overheating','Power Trip','Refrigerant Leak','Remote Not Working','Rust/ Corrosion',
+  'Sensor Fault','Setting Error','Short Circuit','Strange Noise','Temperature High','Temperature Low',
+  'Thermostat Fault','Vibration','Water Leakage','Wear & Tear','Worn Bearing','Compressor Fault',
+  'Condenser Dirty','Drain Choked','Fan Failure','Filter Clogged','Gas Top-Up','PCB Fault','Valve Leak','Others'
+];
+let CATEGORY_ROWS = CAT_NAMES.map((n,i)=>({no:i+1, n, site:'All', r:''}));
+const CAT = {page:1, size:15, q:'', sort:'no', dir:1, sel:new Set()};
+function catFiltered(){
+  const q = CAT.q.trim().toLowerCase();
+  let rows = CATEGORY_ROWS.filter(c=>!q || (c.n+' '+c.site+' '+c.r).toLowerCase().includes(q));
+  rows = rows.slice().sort((a,b)=>{
+    const x = CAT.sort==='no' ? a.no : String(a[CAT.sort]||'').toLowerCase();
+    const y = CAT.sort==='no' ? b.no : String(b[CAT.sort]||'').toLowerCase();
+    return x<y?-1:x>y?1:0;
+  });
+  if(CAT.dir<0) rows.reverse();
+  return rows;
+}
+function catInner(){
+  const rows = catFiltered(), pages = Math.max(1, Math.ceil(rows.length/CAT.size));
+  if(CAT.page>pages) CAT.page = pages;
+  const start = (CAT.page-1)*CAT.size, slice = rows.slice(start, start+CAT.size);
+  const allSel = slice.length>0 && slice.every(r=>CAT.sel.has(r.no));
+  const ar = k=> CAT.sort===k ? (CAT.dir>0?'▲':'▼') : '⇅';
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th style="width:34px"><input type="checkbox" data-act="cat-all" ${allSel?'checked':''}></th>
+      <th class="srt" data-act="cat-sort" data-k="no" style="width:70px"># <span class="ar">${ar('no')}</span></th>
+      <th class="srt" data-act="cat-sort" data-k="n">Category <span class="ar">${ar('n')}</span></th>
+      <th class="srt" data-act="cat-sort" data-k="site" style="width:110px">Site <span class="ar">${ar('site')}</span></th>
+      <th class="srt" data-act="cat-sort" data-k="r">Remarks <span class="ar">${ar('r')}</span></th>
+    </tr></thead><tbody>${slice.map(c=>`<tr>
+      <td><input type="checkbox" data-act="cat-check" data-no="${c.no}" ${CAT.sel.has(c.no)?'checked':''}></td>
+      <td class="num">${c.no}</td>
+      <td style="color:var(--brand-ink);font-weight:600">${esc(c.n)}</td>
+      <td class="muted">${esc(c.site)}</td>
+      <td class="muted">${esc(c.r||'')}</td></tr>`).join('')}
+      ${slice.length?'':'<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">No category matches that search.</td></tr>'}
+    </tbody></table></div>
+    <div class="set-foot"><span>Showing ${rows.length?start+1:0} to ${Math.min(start+CAT.size, rows.length)} of ${rows.length} entries</span>
+      <div class="pg">
+        <button data-act="cat-page" data-p="${CAT.page-1}" ${CAT.page===1?'disabled':''}>Previous</button>
+        ${Array.from({length:pages},(_,i)=>`<button class="${i+1===CAT.page?'on':''}" data-act="cat-page" data-p="${i+1}">${i+1}</button>`).join('')}
+        <button data-act="cat-page" data-p="${CAT.page+1}" ${CAT.page===pages?'disabled':''}>Next</button>
+      </div></div>`;
+}
+function refreshCat(){
+  const h = document.getElementById('catList');
+  if(h) h.innerHTML = catInner();
+  const n = document.getElementById('catSelCount');
+  if(n) n.textContent = CAT.sel.size ? CAT.sel.size+' selected' : 'No rows selected';
+}
+function categoryPanel(){
+  return `<div class="card">
+    <div class="card-h"><h3>Category List</h3><div class="right">
+      <button class="btn btn-primary btn-sm" data-act="cat-add">${icon('plus')}New Category</button></div></div>
+    <div class="card-b" style="padding:14px 16px 0">
+      <div class="set-toolbar">
+        <label class="set-bar">Show
+          <select class="inp-mini" data-cat-size>${[10,15,25,50].map(x=>`<option ${x===CAT.size?'selected':''}>${x}</option>`).join('')}</select>
+          entries</label>
+        <label class="set-bar">Search:
+          <input class="inp-mini" data-cat-q value="${esc(CAT.q)}" style="width:220px" placeholder="Filter category…"></label>
+      </div>
+    </div>
+    <div id="catList">${catInner()}</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
+    <button class="btn btn-sm" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="cat-bulk">${icon('x')}Bulk Delete</button>
+    <span class="muted" style="font-size:11.5px" id="catSelCount">${CAT.sel.size?CAT.sel.size+' selected':'No rows selected'}</span>
+  </div>
+  <div class="hint muted" style="font-size:11.5px;margin-top:8px">Categories feed the fault list on corrective work orders and the finding options on PM checklists.</div>`;
+}
+function openCatAdd(){
+  openSheet('New Category', `<div class="form-grid">
+      <div class="full">${fld('Category',`<input class="inp" id="catName" placeholder="e.g. Refrigerant Leak">`)}</div>
+      <div class="full">${fld('Site',`<select class="inp" id="catSite"><option>All</option>${GS_SITES.map(s=>`<option>${esc(s.n)}</option>`).join('')}</select>`)}</div>
+      <div class="full">${fld('Remarks',`<input class="inp" id="catRemarks" placeholder="Optional">`)}</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn" data-act="closesheet">Cancel</button>
+      <button class="btn btn-primary" data-act="cat-save">${icon('plus')}Save</button></div>`);
+}
+function saveCat(){
+  const n = (document.getElementById('catName').value || '').trim();
+  if(!n){ toast('Category name is required'); return; }
+  const site = document.getElementById('catSite').value || 'All';
+  const r = (document.getElementById('catRemarks').value || '').trim();
+  CATEGORY_ROWS.push({no:CATEGORY_ROWS.length+1, n, site, r});
+  closeSheet(); render(); toast(n+' added to Category List');
+}

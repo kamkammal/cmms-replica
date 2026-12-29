@@ -1,0 +1,6 @@
+      const t = TEMPLATES.filter(x=>!x.sites).find(x=>x.code===v);
+      NPM.tasks = t ? t.tasks.filter(k=>k.t!=='subtitle' && k.t!=='break').map(k=>({
+        x: k.x || '',
+        type: (TASK_TYPES.find(z=>z.id===k.t) || TASK_TYPES[0]).l,
+        attach: k.attach || ATTACH_OPTS[0]
+      })) : [];

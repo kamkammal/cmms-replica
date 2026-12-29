@@ -185,6 +185,66 @@ replacePair('Admin logs: synced activity container', '22a-activity-container');
 replacePair('Admin logs: page driven by real activity', '22b-admin-logs-region');
 replacePair('Admin logs: refresh keeps the count honest', '22c-refresh-log-list');
 
+/* ---- 26. Work Order Templates rebuilt from the client's CHECKLIST_All.xlsx ----
+   The Category tab is gone, and the four lists (Checklist, Task, Task Types,
+   Multiple Options) are filled from tools/tpl-data.js instead of the plugin's
+   demo generators. */
+replacePair('WO templates: drop the Category list, page and handlers', '26a-cat-block');
+replacePair('WO templates: no Category tab', '26b-wo-tabs');
+replacePair('WO templates: no Category panel', '26c-wo-panel');
+replacePair('WO templates: no category actions', '26d-cat-cases');
+replacePair('WO templates: no category page-size handler', '26e-cat-size');
+replacePair('WO templates: no category search handler', '26f-cat-q');
+replacePair('WO templates: category list out of the synced state (1)', '26g-store-refs-1');
+replacePair('WO templates: category list out of the synced state (2)', '26h-store-refs-2');
+replacePair('WO templates: drop the generated demo checklists', '26i-seed-off');
+replacePair('WO templates: template pickers no longer need site-less rows', '26j-npm-tpls');
+replacePair('WO templates: pick a default checklist by site', '26k-po-tpl');
+replacePair('WO templates: New PM keeps the option set of a picked task', '26l-npm-pick');
+replacePair('WO templates: category list out of the store bindings', '26o-store-assign');
+replacePair('WO templates: category list out of the static seed', '26p-static-seed');
+replacePair('WO templates: a new checklist row starts on an answerable type', '26m-tpl-default');
+replacePair('WO templates: the task list is searchable and paged', '26q-task-list');
+replacePair('WO templates: task list pager', '26r-tk-page');
+replacePair('WO templates: task list search box', '26s-tk-q');
+replacePair('WO templates: page subtitle without categories', '26t-subtitle');
+
+/* the four master lists now come from the sheet, not from the bundle */
+replaceRegion(
+  'WO templates: task types from the sheet',
+  'const TASK_TYPES = [',
+  '\nconst METERS',
+  "const TASK_TYPES = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TASK_TYPES)\n  ? MCUBE_TPL.TASK_TYPES.slice() : [];\n",
+);
+replaceRegion(
+  'WO templates: multiple option sets from the sheet',
+  'const OPTION_SETS = [',
+  '\n\n/* ---------------- checklist templates',
+  "const OPTION_SETS = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.OPTION_SETS)\n  ? MCUBE_TPL.OPTION_SETS.slice() : [];\n",
+);
+replaceRegion(
+  'WO templates: checklists from the sheet',
+  'const TEMPLATES = [',
+  '\n\n/* ---------------- assets (MCUBE-F-OE01)',
+  "const TEMPLATES = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TEMPLATES)\n  ? MCUBE_TPL.TEMPLATES.slice() : [];\n",
+);
+replaceRegion(
+  'WO templates: task library from the sheet',
+  'const TASK_POOL = [',
+  '\n\n/* a task is {t:type-id',
+  'const TASK_POOL = [];\n',
+);
+replaceRegion(
+  'WO templates: tasks from the sheet',
+  'let TASKS = TASK_POOL.map',
+  '\n\n/* ---------- checklist list',
+  "let TASKS = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TASKS)\n  ? MCUBE_TPL.TASKS.slice() : [];\n",
+);
+
+/* one re-seed per data version, run as soon as the shared workspace arrives */
+replacePair('WO templates: re-seed once the workspace is loaded', '26n-store-apply');
+js = js + patch('26z-tpl-seed.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',
@@ -345,6 +405,13 @@ window.MCUBE_CLOUD = { mode: 'on', api: '/api' };
 `,
 );
 
+/* ------------------------------------------------------------ tpl-data.js */
+/* the Work Order Template master data, generated from the client's sheet by
+   tools/gen-tpl-data.py — loaded before app.js, which reads window.MCUBE_TPL */
+
+const tplData = read(path.join(root, 'tools/tpl-data.js'));
+write(path.join(root, 'public/assets/tpl-data.js'), tplData);
+
 /* ------------------------------------------------------------- index.html */
 
 const shell = read(path.join(root, 'tools/shell.html'));
@@ -362,7 +429,10 @@ const wrappedMarkup = `<div id="mcube-app" class="mcube-app mcube-app-embed">\n$
 const indexHtml = shell
   .replace('<!--MCUBE HEAD-->', '<link rel="stylesheet" href="/assets/app.css">')
   .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
-  .replace('<!--MCUBE SCRIPTS-->', '<script src="/assets/config.js"></script>\n<script src="/assets/app.js"></script>');
+  .replace(
+    '<!--MCUBE SCRIPTS-->',
+    '<script src="/assets/config.js"></script>\n<script src="/assets/tpl-data.js"></script>\n<script src="/assets/app.js"></script>',
+  );
 
 write(path.join(root, 'public/index.html'), indexHtml);
 
@@ -378,7 +448,7 @@ const demoHtml = shell
   .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
   .replace(
     '<!--MCUBE SCRIPTS-->',
-    `<script>\n${demoConfig}\n</script>\n<script>\n${js}\n</script>`,
+    `<script>\n${demoConfig}\n</script>\n<script>\n${tplData}\n</script>\n<script>\n${js}\n</script>`,
   )
   .replace('<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">\n', '');
 

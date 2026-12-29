@@ -1,0 +1,1 @@
+function npmTpls(){ return TEMPLATES.filter(t=>t && t.tasks && t.tasks.length); }

@@ -1,0 +1,1 @@
+    'work-orders':['Work Order Templates','Checklist templates, task types, the task library, multiple option sets and the fault category list.']

@@ -1,0 +1,71 @@
+/* ============================================================
+   Work Order Template master data — one re-seed per data version
+
+   General Settings > Work Order Templates reads four lists: Checklist,
+   Task, Task Types and Multiple Options. All four now come from
+   assets/tpl-data.js, generated from the client's CHECKLIST_All.xlsx
+   (tools/gen-tpl-data.py).
+
+   A workspace that still holds the plugin's demo lists — or an older
+   extract — is re-filled once per data version. The fill happens as soon
+   as the shared workspace arrives (storeApply), and again on the first
+   paint for a browser that has no cloud copy, so the lists start clean
+   either way. Nothing is left pointing at a checklist or a category that
+   no longer exists: work orders, PM schedules and assets keep their own
+   data, they just drop a dead checklist code.
+
+   To re-seed from a fresh sheet: re-run tools/gen-tpl-data.py (it writes a
+   new version stamp), rebuild, ship. ============================================================ */
+var TPL_SEED_VERSION = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL && MCUBE_TPL.version) || '';
+
+function tplFillList(target, data){
+  if(!Array.isArray(target) || !Array.isArray(data)) return false;
+  target.length = 0;
+  for(var i = 0; i < data.length; i++) target.push(data[i]);
+  return true;
+}
+
+function tplSeedWorkOrders(){
+  if(!TPL_SEED_VERSION) return false;
+  if(typeof STATE === 'undefined' || !STATE) return false;
+  /* a clean-sheet reset empties the lists but keeps this flag, so an empty set
+     of lists re-seeds too (a single deleted row never does) */
+  var emptied = !TEMPLATES.length && !TASKS.length && !TASK_TYPES.length;
+  if(STATE.tplSeed === TPL_SEED_VERSION && !emptied) return false;
+
+  /* the version stamp goes in first: if a fill throws, the next load retries */
+  STATE.tplSeed = '';
+
+  tplFillList(TASK_TYPES,  MCUBE_TPL.TASK_TYPES);
+  tplFillList(OPTION_SETS, MCUBE_TPL.OPTION_SETS);
+  tplFillList(TASKS,       MCUBE_TPL.TASKS);
+  tplFillList(TEMPLATES,   MCUBE_TPL.TEMPLATES);
+
+  /* the plugin's generated task names and the Category list are gone */
+  if(typeof TASK_POOL !== 'undefined' && Array.isArray(TASK_POOL)) TASK_POOL.length = 0;
+  if(typeof CATEGORY_ROWS !== 'undefined' && Array.isArray(CATEGORY_ROWS)) CATEGORY_ROWS.length = 0;
+  if(typeof CAT_NAMES !== 'undefined' && Array.isArray(CAT_NAMES)) CAT_NAMES.length = 0;
+
+  /* drop references to a checklist code that is not in the list any more */
+  var codes = {}, i;
+  for(i = 0; i < TEMPLATES.length; i++) codes[TEMPLATES[i].code] = 1;
+  var lists = [
+    typeof WOS !== 'undefined' ? WOS : null,
+    typeof PM_ROWS !== 'undefined' ? PM_ROWS : null,
+    typeof ASSETS !== 'undefined' ? ASSETS : null
+  ];
+  lists.forEach(function(list){
+    if(!Array.isArray(list)) return;
+    list.forEach(function(row){
+      if(!row) return;
+      if(row.tpl && !codes[row.tpl]) row.tpl = '';
+      if('cat' in row) row.cat = '';
+    });
+  });
+
+  STATE.tplSeed = TPL_SEED_VERSION;
+  try{ if(typeof refreshWo === 'function') refreshWo(); }catch(e){}
+  /* persist the cleaned lists so the next browser opens the same data */
+  setTimeout(function(){ try{ storeSave(); }catch(e){} }, 80);
+  return true;
+}

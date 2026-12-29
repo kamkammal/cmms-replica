@@ -1,0 +1,6 @@
+      const t = TEMPLATES.find(x=>x.code===v);
+      NPM.tasks = t ? t.tasks.filter(k=>k.t!=='subtitle' && k.t!=='break').map(k=>({
+        x: k.x || '',
+        type: typeLabelFor(k.t, k.opt),
+        attach: k.attach || ATTACH_OPTS[0]
+      })) : [];

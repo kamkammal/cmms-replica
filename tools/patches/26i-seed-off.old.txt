@@ -1,0 +1,11 @@
+(function seedChecklists(){
+  TEMPLATES.unshift(...CL_IMG.map(([name,remarks,site,sites,n],i)=>({
+    code:'CA-'+String(i+1).padStart(3,'0'), name, remarks, site, sites, type:'CA', tasks:mkTasks(n, i)
+  })));
+  for(let i=0; TEMPLATES.length < 128; i++){
+    const nm = 'CA ' + CL_GEN[i % CL_GEN.length] + (i >= CL_GEN.length ? ' ' + (Math.floor(i/CL_GEN.length)+1) : '');
+    const sites = [['HQ'],['HQ','KLCC'],['SUNWAY'],['PERNAS'],['KLCC'],['HQ','SUNWAY','KLCC']][i % 6];
+    TEMPLATES.push({ code:'CA-'+String(TEMPLATES.length+1).padStart(3,'0'), name:nm, remarks:'',
+      site:sites.join(', '), sites, type:'CA', tasks:mkTasks(5 + ((i*17) % 120), i+3) });
+  }
+})();

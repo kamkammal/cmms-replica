@@ -1,0 +1,17 @@
+function tasksPanel(){
+  return `<div class="card">
+    <div class="card-h"><h3>Task</h3><div class="right">
+      <button class="btn btn-primary btn-sm" data-act="tk-add">${icon('plus')}New Task</button></div></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th style="width:60px">#</th><th>Task</th><th style="width:200px">Task Type</th><th style="width:260px">Attachment</th><th style="width:150px"></th>
+    </tr></thead><tbody>${TASKS.map((t,i)=>`<tr>
+      <td class="num">${i+1}</td>
+      <td style="font-weight:600">${esc(t.name)}</td>
+      <td class="muted">${esc(t.type)}</td>
+      <td class="muted" style="font-size:11.5px">${esc(t.attach)}</td>
+      <td style="white-space:nowrap"><button class="btn btn-sm" data-act="tk-edit" data-i="${i}">Edit</button>
+        <button class="btn btn-sm" style="color:#b91c1c;border-color:#f3cccc" data-act="tk-del" data-i="${i}">Remove</button></td>
+    </tr>`).join('')}</tbody></table></div>
+  </div>
+  <div class="hint muted" style="font-size:11.5px;margin-top:8px">Every task typed into a checklist is added here automatically, and each task name is kept unique.</div>`;
+}

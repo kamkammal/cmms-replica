@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 54
+   Patches applied: 79
    · cloud layer
    · server auth
    · sign-in note
@@ -49,6 +49,31 @@
    · Admin logs: synced activity container
    · Admin logs: page driven by real activity
    · Admin logs: refresh keeps the count honest
+   · WO templates: drop the Category list, page and handlers
+   · WO templates: no Category tab
+   · WO templates: no Category panel
+   · WO templates: no category actions
+   · WO templates: no category page-size handler
+   · WO templates: no category search handler
+   · WO templates: category list out of the synced state (1)
+   · WO templates: category list out of the synced state (2)
+   · WO templates: drop the generated demo checklists
+   · WO templates: template pickers no longer need site-less rows
+   · WO templates: pick a default checklist by site
+   · WO templates: New PM keeps the option set of a picked task
+   · WO templates: category list out of the store bindings
+   · WO templates: category list out of the static seed
+   · WO templates: a new checklist row starts on an answerable type
+   · WO templates: the task list is searchable and paged
+   · WO templates: task list pager
+   · WO templates: task list search box
+   · WO templates: page subtitle without categories
+   · WO templates: task types from the sheet
+   · WO templates: multiple option sets from the sheet
+   · WO templates: checklists from the sheet
+   · WO templates: task library from the sheet
+   · WO templates: tasks from the sheet
+   · WO templates: re-seed once the workspace is loaded
    · store write
    · store save call
    · store load
@@ -136,91 +161,18 @@ const CATEGORIES = ['Air Conditioning','Electrical','Plumbing','Civil','Fire Pro
 const FREQS = ['Weekly','Fortnightly','Monthly','Bi-Monthly','Quarterly','Triannually','Half-Yearly','Yearly'];
 
 /* ---------------- checklist task types (CHECKLIST TASK REFERENCES) ---------------- */
-const TASK_TYPES = [
-  {id:'description', l:'Description', hint:'Read-only instruction line'},
-  {id:'number',      l:'Number Only', hint:'Numeric entry, optional unit'},
-  {id:'tick',        l:'Tick if done', hint:'Single tick box'},
-  {id:'subtitle',    l:'Sub-Title', hint:'Section divider'},
-  {id:'text',        l:'Text Only', hint:'Free-text field'},
-  {id:'break',       l:'Break Page', hint:'Forces a page break on the PDF'},
-  {id:'option',      l:'Multiple Option', hint:'Single or multi-select from an option set'},
-  {id:'meters',      l:'Meters', hint:'Humidity / Temperature / Off-Coil Temperature'}
-];
+const TASK_TYPES = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TASK_TYPES)
+  ? MCUBE_TPL.TASK_TYPES.slice() : [];
+
 const METERS = ['OT 1 Humidity','Temperature','Off-Coil Temperature'];
-const OPTION_SETS = [
-  {name:'GAB', mode:'Single', options:['Good/ Acceptable','Bad','N/A']},
-  {name:'YN', mode:'Single', options:['Yes','No']},
-  {name:'DN', mode:'Single', options:['Done','Not Done']},
-  {name:'Pass | Fail | Pending', mode:'Single', options:['Pass','Fail','Pending']},
-  {name:'Advance Selection', mode:'Single', options:['Good/ Acceptable','Bad','Not Present','Inaccessible']},
-  {name:'Working Condition', mode:'Single', options:['Working','Not Working']},
-  {name:'Working Performance', mode:'Single', options:['Excellent','Good','Fair','Poor','Very Poor','Not Working']},
-  {name:'Present Parameter', mode:'Single', options:['Present Major','Present Minor','Not Present']},
-  {name:'Correctness', mode:'Single', options:['Correct','Incorrect']},
-  {name:'Replaceability', mode:'Single', options:['Washable','Non-Washable']},
-  {name:'Filter Level', mode:'Single', options:['Primary','Secondary','HEPA']},
-  {name:'Drain Pipe Type', mode:'Single', options:['Straight','U-Trap','A-Trap','Others']},
-  {name:'Bearing Type', mode:'Single', options:['Deep Groove','Block']},
-  {name:'Bearing Sleeve', mode:'Single', options:['With Sleeve','Without Sleeve']},
-  {name:'CA Parameter', mode:'Single', options:['Very Poor','Poor','Fair','Good','Excellent','Missing/ Not Present']},
-  {name:'CA Parameter 2', mode:'Single', options:['Good','Acceptable','Bad','Missing/ Not Present','Inaccessible']},
-  {name:'Number', mode:'Single', options:['1','2','3']},
-  {name:'Open Status', mode:'Multi', options:['Room Occupied','Unit Not Found','Inaccessibility']},
-  {name:'Problem/ Symptom', mode:'Multi', options:['Abnormal Noise','Inaccessible','Dirty','Faulty','Vibration','Leakage']}
-];
+const OPTION_SETS = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.OPTION_SETS)
+  ? MCUBE_TPL.OPTION_SETS.slice() : [];
+
 
 /* ---------------- checklist templates ---------------- */
-const TEMPLATES = [
-  {code:'SUNWAY-AHU-MIS', site:'SUNWAY', name:'AHU — Monthly (MIS)', type:'MIS', remarks:'Standard AHU monthly inspection', tasks:[
-    {t:'subtitle', x:'General Condition'},
-    {t:'description', x:'Ensure area is safe and accessible before start'},
-    {t:'tick', x:'Clean AHU casing and drain pan'},
-    {t:'option', x:'Primary filter condition', opt:'GAB'},
-    {t:'option', x:'Filter level fitted', opt:'Filter Level'},
-    {t:'number', x:'Filter differential pressure', unit:'Pa'},
-    {t:'option', x:'Unit condition', opt:'Advance Selection'},
-    {t:'option', x:'Remote / local control', opt:'Working Condition'},
-    {t:'meter', x:'Return air temperature', unit:'°C'},
-    {t:'meter', x:'Off-coil temperature', unit:'°C'},
-    {t:'break', x:'— page break —'},
-    {t:'subtitle', x:'Access & Findings'},
-    {t:'option', x:'Access status', opt:'Open Status'},
-    {t:'option', x:'Symptom observed', opt:'Problem/ Symptom'},
-    {t:'number', x:'Belt tension', unit:'mm'},
-    {t:'text', x:'Remarks / recommendation'},
-    {t:'description', x:'SYSFD = system found defect · SYSNFD = system not found defect'}
-  ]},
-  {code:'KLCC-AHU-MIS', site:'KLCC', name:'AHU — Monthly (MIS)', type:'MIS', remarks:'KLCC variant — includes VSD check', tasks:[
-    {t:'tick', x:'Clean AHU casing and drain pan'},
-    {t:'option', x:'Primary filter condition', opt:'GAB'},
-    {t:'option', x:'VSD fault code cleared', opt:'YN'},
-    {t:'meter', x:'Supply air temperature', unit:'°C'},
-    {t:'text', x:'Remarks'}
-  ]},
-  {code:'SUNWAY-CT-MIS', site:'SUNWAY', name:'Cooling Tower — Quarterly (MIS)', type:'MIS', remarks:'', tasks:[
-    {t:'tick', x:'Clean basin and strainer'},
-    {t:'option', x:'Fill media condition', opt:'Advance Selection'},
-    {t:'option', x:'Fan belt condition', opt:'GAB'},
-    {t:'number', x:'Basin water level', unit:'mm'},
-    {t:'text', x:'Remarks'}
-  ]},
-  {code:'PERNAS-FCU-CA', site:'PERNAS', name:'FCU — Condition Appraisal (CA)', type:'CA', remarks:'Used for SCM quotation basis', tasks:[
-    {t:'subtitle', x:'Condition Appraisal'},
-    {t:'option', x:'Overall unit condition', opt:'CA Parameter'},
-    {t:'option', x:'Coil condition', opt:'CA Parameter 2'},
-    {t:'option', x:'Present parameter', opt:'Present Parameter'},
-    {t:'option', x:'Replaceability of parts', opt:'Replaceability'},
-    {t:'option', x:'Working performance', opt:'Working Performance'},
-    {t:'text', x:'Proposed corrective action'}
-  ]},
-  {code:'HQ-GEN-MIS', site:'HQ', name:'Genset — Monthly (MIS)', type:'MIS', remarks:'', tasks:[
-    {t:'number', x:'Battery voltage', unit:'V'},
-    {t:'option', x:'Auto-start test', opt:'Pass | Fail | Pending'},
-    {t:'number', x:'Running hours', unit:'hrs'},
-    {t:'tick', x:'Top up fuel and coolant'},
-    {t:'text', x:'Remarks'}
-  ]}
-];
+const TEMPLATES = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TEMPLATES)
+  ? MCUBE_TPL.TEMPLATES.slice() : [];
+
 
 /* ---------------- assets (MCUBE-F-OE01) ---------------- */
 const ASSETS = [
@@ -3341,14 +3293,17 @@ function poTpl(r){
         unit:t.unit, remark:t.remark, date:t.date, file:t.file}))};
     return {code:'', name:'No template', noTpl:true, tasks:[]};
   }
-  const curated = TEMPLATES.filter(t=>!t.sites);
-  return curated.find(t=>t.site===r.site) || curated.find(t=>t.tasks.length<=17) || curated[0] || TEMPLATES[0];
+  const curated = TEMPLATES.filter(t=>t && t.tasks && t.tasks.length);
+  const want = String((r && r.site) || '').toLowerCase();
+  const fits = t => (t.sites||[]).some(s=>s.toLowerCase()===want)
+    || String(t.site||'').toLowerCase().split(', ').includes(want);
+  return curated.find(fits) || curated.find(t=>t.tasks.length<=17) || curated[0] || TEMPLATES[0];
 }
 const STRUCT_ROWS = ['subtitle','description','break'];
 /* section titles, notes and page breaks are printed but never answered, so they
    are not "tasks" — count the same rows the technician actually fills in */
 /* a brand-new checklist row should be something the technician answers */
-function tplDefaultType(){ return (TASK_TYPES.find(t=>t.id==='text') || TASK_TYPES[0]).l; }
+function tplDefaultType(){ return (TASK_TYPES.find(t=>t.id==='number') || TASK_TYPES[0]).l; }
 function tplTaskCount(tpl){
   return (tpl && tpl.tasks ? tpl.tasks : []).filter(k=>!STRUCT_ROWS.includes(k.t)).length;
 }
@@ -4886,7 +4841,7 @@ function npmSiteNameForAsset(siteCode){
   return gs ? gs.n : siteCode;
 }
 function npmAsset(){ return ASSETS.find(a=>a.no===NPM.asset) || null; }
-function npmTpls(){ return TEMPLATES.filter(t=>!t.sites); }
+function npmTpls(){ return TEMPLATES.filter(t=>t && t.tasks && t.tasks.length); }
 function npmLbl(t, req){
   return `<label class="npm-lbl">${esc(t)}${req?'<b class="npm-req">*</b>':''}</label>`;
 }
@@ -10331,7 +10286,7 @@ function settingsGeneral(sec){
     welcome: ['New User Welcome','The welcome text shown on the home page under Get Started and in the new user notification.'],
     sites:   ['System Sites','The system-level site list used by staff, work orders and reports.'],
     security:['Security','Password policy, sign-in protection, sessions, activity, seats and inactive users.'],
-    'work-orders':['Work Order Templates','Checklist templates, task types, the task library, multiple option sets and the fault category list.']
+    'work-orders':['Work Order Templates','Checklist templates, task types, the task library and the multiple option sets.']
   }[key];
   return pageHead({
     crumb:['Settings','General Setting', meta[0]],
@@ -11398,100 +11353,6 @@ function settingsMcube(tab){
 }
 
 /* ---------- Work Orders section: templates, option sets, categories ---------- */
-const CAT_NAMES = [
-  'AC Too Cold','AC Warm','Additional Service','Bad Air Change','Blocked/ Clogged','Coil Corrosion',
-  'Component / Assembly Missing','Damaged/ Torn','Dirty/ Stains','Error Code Displayed','Faulty','General',
-  'Humidity High','Humidity Low','Ice Formation','Loose Wiring','Motor Failure','No Cooling','No Display',
-  'Noisy Operation','Overheating','Power Trip','Refrigerant Leak','Remote Not Working','Rust/ Corrosion',
-  'Sensor Fault','Setting Error','Short Circuit','Strange Noise','Temperature High','Temperature Low',
-  'Thermostat Fault','Vibration','Water Leakage','Wear & Tear','Worn Bearing','Compressor Fault',
-  'Condenser Dirty','Drain Choked','Fan Failure','Filter Clogged','Gas Top-Up','PCB Fault','Valve Leak','Others'
-];
-let CATEGORY_ROWS = CAT_NAMES.map((n,i)=>({no:i+1, n, site:'All', r:''}));
-const CAT = {page:1, size:15, q:'', sort:'no', dir:1, sel:new Set()};
-function catFiltered(){
-  const q = CAT.q.trim().toLowerCase();
-  let rows = CATEGORY_ROWS.filter(c=>!q || (c.n+' '+c.site+' '+c.r).toLowerCase().includes(q));
-  rows = rows.slice().sort((a,b)=>{
-    const x = CAT.sort==='no' ? a.no : String(a[CAT.sort]||'').toLowerCase();
-    const y = CAT.sort==='no' ? b.no : String(b[CAT.sort]||'').toLowerCase();
-    return x<y?-1:x>y?1:0;
-  });
-  if(CAT.dir<0) rows.reverse();
-  return rows;
-}
-function catInner(){
-  const rows = catFiltered(), pages = Math.max(1, Math.ceil(rows.length/CAT.size));
-  if(CAT.page>pages) CAT.page = pages;
-  const start = (CAT.page-1)*CAT.size, slice = rows.slice(start, start+CAT.size);
-  const allSel = slice.length>0 && slice.every(r=>CAT.sel.has(r.no));
-  const ar = k=> CAT.sort===k ? (CAT.dir>0?'▲':'▼') : '⇅';
-  return `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-      <th style="width:34px"><input type="checkbox" data-act="cat-all" ${allSel?'checked':''}></th>
-      <th class="srt" data-act="cat-sort" data-k="no" style="width:70px"># <span class="ar">${ar('no')}</span></th>
-      <th class="srt" data-act="cat-sort" data-k="n">Category <span class="ar">${ar('n')}</span></th>
-      <th class="srt" data-act="cat-sort" data-k="site" style="width:110px">Site <span class="ar">${ar('site')}</span></th>
-      <th class="srt" data-act="cat-sort" data-k="r">Remarks <span class="ar">${ar('r')}</span></th>
-    </tr></thead><tbody>${slice.map(c=>`<tr>
-      <td><input type="checkbox" data-act="cat-check" data-no="${c.no}" ${CAT.sel.has(c.no)?'checked':''}></td>
-      <td class="num">${c.no}</td>
-      <td style="color:var(--brand-ink);font-weight:600">${esc(c.n)}</td>
-      <td class="muted">${esc(c.site)}</td>
-      <td class="muted">${esc(c.r||'')}</td></tr>`).join('')}
-      ${slice.length?'':'<tr><td colspan="5" class="muted" style="text-align:center;padding:20px">No category matches that search.</td></tr>'}
-    </tbody></table></div>
-    <div class="set-foot"><span>Showing ${rows.length?start+1:0} to ${Math.min(start+CAT.size, rows.length)} of ${rows.length} entries</span>
-      <div class="pg">
-        <button data-act="cat-page" data-p="${CAT.page-1}" ${CAT.page===1?'disabled':''}>Previous</button>
-        ${Array.from({length:pages},(_,i)=>`<button class="${i+1===CAT.page?'on':''}" data-act="cat-page" data-p="${i+1}">${i+1}</button>`).join('')}
-        <button data-act="cat-page" data-p="${CAT.page+1}" ${CAT.page===pages?'disabled':''}>Next</button>
-      </div></div>`;
-}
-function refreshCat(){
-  const h = document.getElementById('catList');
-  if(h) h.innerHTML = catInner();
-  const n = document.getElementById('catSelCount');
-  if(n) n.textContent = CAT.sel.size ? CAT.sel.size+' selected' : 'No rows selected';
-}
-function categoryPanel(){
-  return `<div class="card">
-    <div class="card-h"><h3>Category List</h3><div class="right">
-      <button class="btn btn-primary btn-sm" data-act="cat-add">${icon('plus')}New Category</button></div></div>
-    <div class="card-b" style="padding:14px 16px 0">
-      <div class="set-toolbar">
-        <label class="set-bar">Show
-          <select class="inp-mini" data-cat-size>${[10,15,25,50].map(x=>`<option ${x===CAT.size?'selected':''}>${x}</option>`).join('')}</select>
-          entries</label>
-        <label class="set-bar">Search:
-          <input class="inp-mini" data-cat-q value="${esc(CAT.q)}" style="width:220px" placeholder="Filter category…"></label>
-      </div>
-    </div>
-    <div id="catList">${catInner()}</div>
-  </div>
-  <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
-    <button class="btn btn-sm" style="background:var(--bad);border-color:var(--bad);color:#fff" data-act="cat-bulk">${icon('x')}Bulk Delete</button>
-    <span class="muted" style="font-size:11.5px" id="catSelCount">${CAT.sel.size?CAT.sel.size+' selected':'No rows selected'}</span>
-  </div>
-  <div class="hint muted" style="font-size:11.5px;margin-top:8px">Categories feed the fault list on corrective work orders and the finding options on PM checklists.</div>`;
-}
-function openCatAdd(){
-  openSheet('New Category', `<div class="form-grid">
-      <div class="full">${fld('Category',`<input class="inp" id="catName" placeholder="e.g. Refrigerant Leak">`)}</div>
-      <div class="full">${fld('Site',`<select class="inp" id="catSite"><option>All</option>${GS_SITES.map(s=>`<option>${esc(s.n)}</option>`).join('')}</select>`)}</div>
-      <div class="full">${fld('Remarks',`<input class="inp" id="catRemarks" placeholder="Optional">`)}</div>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-      <button class="btn" data-act="closesheet">Cancel</button>
-      <button class="btn btn-primary" data-act="cat-save">${icon('plus')}Save</button></div>`);
-}
-function saveCat(){
-  const n = (document.getElementById('catName').value || '').trim();
-  if(!n){ toast('Category name is required'); return; }
-  const site = document.getElementById('catSite').value || 'All';
-  const r = (document.getElementById('catRemarks').value || '').trim();
-  CATEGORY_ROWS.push({no:CATEGORY_ROWS.length+1, n, site, r});
-  closeSheet(); render(); toast(n+' added to Category List');
-}
 function refreshWo(){
   const h = document.getElementById('woPanel');
   if(h) h.innerHTML = woPanel();
@@ -11540,10 +11401,8 @@ function mkTypeLabel(i){
   const base = TASK_TYPES.filter(t=>t.id!=='option'), n = base.length + OPTION_SETS.length, k = i % n;
   return k < base.length ? base[k].l : OPT_TYPE_PREFIX + OPTION_SETS[k - base.length].name;
 }
-const TASK_POOL = ['Visual inspection','Clean filter','Check gas pressure','Lubricate bearing','Measure voltage',
-  'Tighten terminals','Check drain pan','Record temperature','Check insulation','Test run','Check belt tension',
-  'Clean coil','Check refrigerant charge','Inspect electrical panel','Check water flow','Replace filter',
-  'Verify thermostat setting','Check vibration','Grease motor','Check sensor reading'];
+const TASK_POOL = [];
+
 
 /* a task is {t:type-id, x:its text}. The generated CA templates used to put the text
    in `t`, which left every page printing a numbered row with nothing beside it. */
@@ -11591,18 +11450,9 @@ const CL_GEN = ['COOLING TOWER','CHILLED WATER PUMP','CONDENSER WATER PUMP','AHU
   'FRESH AIR UNIT','ENERGY RECOVERY UNIT','VRF OUTDOOR','PRECISION ACU','DX PACKAGE UNIT','AIR CURTAIN',
   'CAR PARK FAN','FIRE PUMP','DOMESTIC PUMP','COOLING TOWER (VSD)','CHILLER (VSD)','AHU (KLCC-JAN-23)',
   'FCU (KLCC-JAN-23)','PAHU (SUNWAY-MAR-24)','CEILING CASSETTE (KLCC-MAY-24)','SPLIT UNIT (PERNAS-MAY-24)'];
-(function seedChecklists(){
-  TEMPLATES.unshift(...CL_IMG.map(([name,remarks,site,sites,n],i)=>({
-    code:'CA-'+String(i+1).padStart(3,'0'), name, remarks, site, sites, type:'CA', tasks:mkTasks(n, i)
-  })));
-  for(let i=0; TEMPLATES.length < 128; i++){
-    const nm = 'CA ' + CL_GEN[i % CL_GEN.length] + (i >= CL_GEN.length ? ' ' + (Math.floor(i/CL_GEN.length)+1) : '');
-    const sites = [['HQ'],['HQ','KLCC'],['SUNWAY'],['PERNAS'],['KLCC'],['HQ','SUNWAY','KLCC']][i % 6];
-    TEMPLATES.push({ code:'CA-'+String(TEMPLATES.length+1).padStart(3,'0'), name:nm, remarks:'',
-      site:sites.join(', '), sites, type:'CA', tasks:mkTasks(5 + ((i*17) % 120), i+3) });
-  }
-})();
-let TASKS = TASK_POOL.map((n,i)=>({id:'tk'+(i+1), name:n, type:mkTypeLabel(i), attach:ATTACH_OPTS[i % 4]}));
+let TASKS = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL.TASKS)
+  ? MCUBE_TPL.TASKS.slice() : [];
+
 
 /* ---------- checklist list ---------- */
 const CLV = {page:1, size:15, q:'', sort:'no', dir:1, sel:new Set()};
@@ -11798,20 +11648,65 @@ function taskTypesPanel(){
   </div>`;
 }
 /* ---------- task library ---------- */
+/* ---------- task library ----------
+   The sheet brought 1,196 tasks, so the list is paged and searchable like the
+   checklist list: the toolbar stays put and only the rows, the count and the
+   pager repaint (a full render would drop the caret mid-typing). */
+var TKV = {q:'', page:1, size:50};
+function tkFiltered(){
+  var q = TKV.q.trim().toLowerCase();
+  return TASKS.map(function(t,i){ return {t:t, i:i}; }).filter(function(r){
+    return !q || (r.t.name+' '+(r.t.type||'')+' '+(r.t.attach||'')).toLowerCase().indexOf(q) >= 0;
+  });
+}
+function tkRowsHtml(){
+  var rows = tkFiltered(), pages = Math.max(1, Math.ceil(rows.length/TKV.size));
+  if(TKV.page > pages) TKV.page = pages;
+  var start = (TKV.page-1)*TKV.size, slice = rows.slice(start, start+TKV.size);
+  if(!slice.length)
+    return '<tr><td colspan="5" class="muted" style="padding:22px;text-align:center">No task matches that search.</td></tr>';
+  return slice.map(function(r){
+    return '<tr>'
+      + '<td class="num">'+(r.i+1)+'</td>'
+      + '<td style="font-weight:600">'+esc(r.t.name)+'</td>'
+      + '<td class="muted">'+esc(r.t.type)+'</td>'
+      + '<td class="muted" style="font-size:11.5px">'+esc(r.t.attach)+'</td>'
+      + '<td style="white-space:nowrap"><button class="btn btn-sm" data-act="tk-edit" data-i="'+r.i+'">Edit</button>'
+      + ' <button class="btn btn-sm" style="color:#b91c1c;border-color:#f3cccc" data-act="tk-del" data-i="'+r.i+'">Remove</button></td>'
+      + '</tr>';
+  }).join('');
+}
+function tkCountText(){
+  var n = tkFiltered().length;
+  if(!n) return 'No task to show';
+  var start = (TKV.page-1)*TKV.size;
+  return 'Showing ' + (start+1) + '–' + Math.min(start+TKV.size, n) + ' of ' + n;
+}
+function tkPagesHtml(){
+  var pages = Math.max(1, Math.ceil(tkFiltered().length/TKV.size));
+  if(TKV.page > pages) TKV.page = pages;
+  return '<button class="btn btn-sm" data-act="tk-page" data-p="'+(TKV.page-1)+'"'+(TKV.page===1?' disabled':'')+'>Previous</button>'
+    + '<span class="muted" style="font-size:11.5px;padding:0 8px">Page '+TKV.page+' of '+pages+'</span>'
+    + '<button class="btn btn-sm" data-act="tk-page" data-p="'+(TKV.page+1)+'"'+(TKV.page===pages?' disabled':'')+'>Next</button>';
+}
+function refreshTk(){
+  var b = document.getElementById('tkBody'); if(b) b.innerHTML = tkRowsHtml();
+  var c = document.getElementById('tkCount'); if(c) c.textContent = tkCountText();
+  var p = document.getElementById('tkPages'); if(p) p.innerHTML = tkPagesHtml();
+}
 function tasksPanel(){
   return `<div class="card">
     <div class="card-h"><h3>Task</h3><div class="right">
       <button class="btn btn-primary btn-sm" data-act="tk-add">${icon('plus')}New Task</button></div></div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line)">
+      <label class="muted" style="font-size:11.5px">Search:
+        <input class="inp-mini" data-tk-q value="${esc(TKV.q)}" style="width:240px" placeholder="Filter task or type…"></label>
+      <span class="muted" style="font-size:11.5px;margin-left:auto" id="tkCount">${tkCountText()}</span>
+      <span id="tkPages" style="display:flex;align-items:center;gap:6px">${tkPagesHtml()}</span>
+    </div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr>
       <th style="width:60px">#</th><th>Task</th><th style="width:200px">Task Type</th><th style="width:260px">Attachment</th><th style="width:150px"></th>
-    </tr></thead><tbody>${TASKS.map((t,i)=>`<tr>
-      <td class="num">${i+1}</td>
-      <td style="font-weight:600">${esc(t.name)}</td>
-      <td class="muted">${esc(t.type)}</td>
-      <td class="muted" style="font-size:11.5px">${esc(t.attach)}</td>
-      <td style="white-space:nowrap"><button class="btn btn-sm" data-act="tk-edit" data-i="${i}">Edit</button>
-        <button class="btn btn-sm" style="color:#b91c1c;border-color:#f3cccc" data-act="tk-del" data-i="${i}">Remove</button></td>
-    </tr>`).join('')}</tbody></table></div>
+    </tr></thead><tbody id="tkBody">${tkRowsHtml()}</tbody></table></div>
   </div>
   <div class="hint muted" style="font-size:11.5px;margin-top:8px">Every task typed into a checklist is added here automatically, and each task name is kept unique.</div>`;
 }
@@ -11899,13 +11794,12 @@ function saveOption(idx){
 }
 
 /* ---------- shell ---------- */
-const WO_TABS = [['checklist','Checklist'],['types','Task Types'],['task','Task'],['option','Multiple Option'],['category','Category']];
+const WO_TABS = [['checklist','Checklist'],['types','Task Types'],['task','Task'],['option','Multiple Option']];
 function woPanel(){
   const t = STATE.woTab || 'checklist';
   if(t==='types') return taskTypesPanel();
   if(t==='task') return tasksPanel();
   if(t==='option') return optionPanel();
-  if(t==='category') return categoryPanel();
   return checklistPanel();
 }
 function refreshWo(){
@@ -12871,6 +12765,7 @@ async function handleActionCore(el){
       const i = parseInt(el.dataset.i,10);
       const nm = TASKS[i].name; TASKS.splice(i,1); render(); toast(nm+' removed'); break;
     }
+    case 'tk-page': TKV.page = Math.max(1, parseInt(el.dataset.p,10)||1); refreshTk(); break;
     case 'op-add': openOption(null); break;
     case 'op-edit': openOption(parseInt(el.dataset.i,10)); break;
     case 'op-save': saveOption(el.dataset.i===''?null:parseInt(el.dataset.i,10)); break;
@@ -12879,31 +12774,6 @@ async function handleActionCore(el){
       const nm = OPTION_SETS[i].name; OPTION_SETS.splice(i,1); render(); toast(nm+' removed'); break;
     }
     case 'wo-tab': STATE.woTab = el.dataset.t; refreshWo(); break;
-    case 'cat-add': openCatAdd(); break;
-    case 'cat-save': saveCat(); break;
-    case 'cat-page': CAT.page = Math.max(1, parseInt(el.dataset.p,10)||1); refreshCat(); break;
-    case 'cat-sort': {
-      CAT.dir = CAT.sort===el.dataset.k ? -CAT.dir : 1; CAT.sort = el.dataset.k;
-      refreshCat(); break;
-    }
-    case 'cat-check': {
-      if(el.checked) CAT.sel.add(parseInt(el.dataset.no,10)); else CAT.sel.delete(parseInt(el.dataset.no,10));
-      refreshCat(); break;
-    }
-    case 'cat-all': {
-      const rows = catFiltered().slice((CAT.page-1)*CAT.size, (CAT.page-1)*CAT.size+CAT.size);
-      if(el.checked) rows.forEach(r=>CAT.sel.add(r.no)); else rows.forEach(r=>CAT.sel.delete(r.no));
-      refreshCat(); break;
-    }
-    case 'cat-bulk': {
-      if(!CAT.sel.size){ toast('Select at least one category first'); break; }
-      const n = CAT.sel.size;
-      CATEGORY_ROWS = CATEGORY_ROWS.filter(c=>!CAT.sel.has(c.no));
-      CATEGORY_ROWS.forEach((c,i)=>{ c.no = i+1; });
-      CAT.sel.clear(); CAT.page = 1;
-      toast(n+' categor'+(n>1?'ies':'y')+' deleted'); refreshCat(); break;
-    }
-
     case 'gsw': {
       const k = el.dataset.k;
       STATE.tog[k] = !STATE.tog[k];
@@ -13473,10 +13343,10 @@ document.addEventListener('change', e=>{
     if(npm==='sched'){ NPM.sched = v; npmSyncCreate(); return; }
     if(npm==='tpl'){
       NPM.tpl = v;
-      const t = TEMPLATES.filter(x=>!x.sites).find(x=>x.code===v);
+      const t = TEMPLATES.find(x=>x.code===v);
       NPM.tasks = t ? t.tasks.filter(k=>k.t!=='subtitle' && k.t!=='break').map(k=>({
         x: k.x || '',
-        type: (TASK_TYPES.find(z=>z.id===k.t) || TASK_TYPES[0]).l,
+        type: typeLabelFor(k.t, k.opt),
         attach: k.attach || ATTACH_OPTS[0]
       })) : [];
       renderKeepScroll(); return;
@@ -13543,7 +13413,6 @@ document.addEventListener('change', e=>{
     const t = e.target.dataset.tab;
     MCU[t].size = parseInt(e.target.value,10)||15; MCU[t].page = 1; mcRefresh(); return;
   }
-  if(e.target.dataset.catSize!==undefined){ CAT.size = parseInt(e.target.value,10)||15; CAT.page = 1; refreshCat(); return; }
   if(e.target.dataset.accSize!==undefined){ ACC.size=parseInt(e.target.value,10)||15; ACC.page=1; refreshAcc(); return; }
   if(e.target.dataset.accMod!==undefined){ ACC.mod=e.target.value; ACC.page=1; refreshAcc(); return; }
   if(e.target.dataset.accSort!==undefined){ ACC.sort = e.target.value==='Position A-Z'?1:-1; ACC.page=1; refreshAcc(); return; }
@@ -13757,10 +13626,10 @@ document.addEventListener('input', e=>{
     window.__clq = setTimeout(refreshCl, 180);
     return;
   }
-  if(e.target.dataset.catQ!==undefined){
-    CAT.q = e.target.value; CAT.page = 1;
-    clearTimeout(window.__catq);
-    window.__catq = setTimeout(refreshCat, 180);
+  if(e.target.dataset.tkQ!==undefined){
+    TKV.q = e.target.value; TKV.page = 1;
+    clearTimeout(window.__tkq);
+    window.__tkq = setTimeout(refreshTk, 160);
     return;
   }
   if(e.target.dataset.gsQ!==undefined){
@@ -13968,8 +13837,8 @@ const storeRefs = () => ({
   AL_LOCS, AL_OTHER, AL_PRE, AL_PREFIX_GROUP, AL_SECS, AL_SITE_CYCLE,
   AL_SITE_NAMES, AL_TOTAL, ANC, ANV, AN_KIND, AN_REQ,
   ASSETS, ASSET_LOGS, ASSET_META, ASSET_ROWS, ASSET_ST, ASU, AS_LABEL, AS_ROWS, AS_SEQ,
-  SCH_DATA, FC_ROWS, AS_TABS, AS_TAB_LABEL, ATTACH_OPTS, ATTENTION, AUDIT, AUTH, CAT, USIG, PM_LOG,
-  CATEGORIES, CATEGORY_ROWS, CAT_NAMES, CLV, CL_GEN, CL_IMG,
+  SCH_DATA, FC_ROWS, AS_TABS, AS_TAB_LABEL, ATTACH_OPTS, ATTENTION, AUDIT, AUTH, USIG, PM_LOG,
+  CATEGORIES, CLV, CL_GEN, CL_IMG,
   CRUMB_HOME, CRUMB_LINK, DEFAULT_SEC, DEPARTMENTS, DOC_META, EDT,
   EMP_TYPES, FLOW, FLOW_NOTE, FREQS, GS_SEC, GS_SITES,
   GS_VARS, GS_WELCOME, LOCATIONS, MCU, MCU_TABS, MC_ACTIONS,
@@ -13997,7 +13866,7 @@ const storeRefs = () => ({
 });
 /* the containers that are re-bound rather than mutated need an assignment */
 const storeAssign = { AS_SEQ: v=>{ AS_SEQ = v; }, AS_ROWS: v=>{ AS_ROWS = v; },
-  CATEGORY_ROWS: v=>{ CATEGORY_ROWS = v; }, TASKS: v=>{ TASKS = v; },
+  TASKS: v=>{ TASKS = v; },
   lastRoute: v=>{ lastRoute = v; }, sigDrawn: v=>{ sigDrawn = v; } };
 
 function storeEncode(v){
@@ -14061,6 +13930,8 @@ function storeApply(d){
     if(Object.prototype.hasOwnProperty.call(storeAssign, k)) storeAssign[k](val);
     else storeRevive(refs[k], val);
   }
+  /* the four Work Order Template lists are seeded from the client's sheet */
+  try{ tplSeedWorkOrders(); }catch(e){}
 }
 function storeB64(u8){
   let s=''; const CH=8192;
@@ -14218,7 +14089,7 @@ function storeStaticSeed(){
   try{ seed.statics = { AS_TABS, AS_TAB_LABEL, MCU_TABS, MC_SIDED, MC_COLS, MC_LABEL, AN_REQ, AN_KIND,
     MODULES, AL_FIELDS, AL_GROUPS, AL_LEVELS, AL_LOCS, AL_SECS, AL_SITE_CYCLE, AL_SITE_NAMES,
     AL_PRE, AL_PREFIX_GROUP, NA_TABS, MON, FREQS, CRUMB_HOME, CRUMB_LINK, PERM_SECTIONS,
-    AS_LABEL, OPT_TYPE_LABEL, OPT_TYPE_PREFIX, CAT_NAMES }; }catch(err){}
+    AS_LABEL, OPT_TYPE_LABEL, OPT_TYPE_PREFIX }; }catch(err){}
   try{ seed.statics = JSON.parse(JSON.stringify(seed.statics)); }catch(err){}
   try{ seed.rows = JSON.parse(JSON.stringify(AS_ROWS)); }catch(err){}
   try{ seed.mc = JSON.parse(JSON.stringify(MC_ROWS)); }catch(err){}
@@ -14986,4 +14857,75 @@ function sfaActivityLines(staff) {
     'Site: ' + (sfaLogValue('site', staff.site) || '—'),
     'Access: ' + ((staff.access || []).length ? staff.access.join(', ') : '—'),
   ];
+}
+/* ============================================================
+   Work Order Template master data — one re-seed per data version
+
+   General Settings > Work Order Templates reads four lists: Checklist,
+   Task, Task Types and Multiple Options. All four now come from
+   assets/tpl-data.js, generated from the client's CHECKLIST_All.xlsx
+   (tools/gen-tpl-data.py).
+
+   A workspace that still holds the plugin's demo lists — or an older
+   extract — is re-filled once per data version. The fill happens as soon
+   as the shared workspace arrives (storeApply), and again on the first
+   paint for a browser that has no cloud copy, so the lists start clean
+   either way. Nothing is left pointing at a checklist or a category that
+   no longer exists: work orders, PM schedules and assets keep their own
+   data, they just drop a dead checklist code.
+
+   To re-seed from a fresh sheet: re-run tools/gen-tpl-data.py (it writes a
+   new version stamp), rebuild, ship. ============================================================ */
+var TPL_SEED_VERSION = (typeof MCUBE_TPL !== 'undefined' && MCUBE_TPL && MCUBE_TPL.version) || '';
+
+function tplFillList(target, data){
+  if(!Array.isArray(target) || !Array.isArray(data)) return false;
+  target.length = 0;
+  for(var i = 0; i < data.length; i++) target.push(data[i]);
+  return true;
+}
+
+function tplSeedWorkOrders(){
+  if(!TPL_SEED_VERSION) return false;
+  if(typeof STATE === 'undefined' || !STATE) return false;
+  /* a clean-sheet reset empties the lists but keeps this flag, so an empty set
+     of lists re-seeds too (a single deleted row never does) */
+  var emptied = !TEMPLATES.length && !TASKS.length && !TASK_TYPES.length;
+  if(STATE.tplSeed === TPL_SEED_VERSION && !emptied) return false;
+
+  /* the version stamp goes in first: if a fill throws, the next load retries */
+  STATE.tplSeed = '';
+
+  tplFillList(TASK_TYPES,  MCUBE_TPL.TASK_TYPES);
+  tplFillList(OPTION_SETS, MCUBE_TPL.OPTION_SETS);
+  tplFillList(TASKS,       MCUBE_TPL.TASKS);
+  tplFillList(TEMPLATES,   MCUBE_TPL.TEMPLATES);
+
+  /* the plugin's generated task names and the Category list are gone */
+  if(typeof TASK_POOL !== 'undefined' && Array.isArray(TASK_POOL)) TASK_POOL.length = 0;
+  if(typeof CATEGORY_ROWS !== 'undefined' && Array.isArray(CATEGORY_ROWS)) CATEGORY_ROWS.length = 0;
+  if(typeof CAT_NAMES !== 'undefined' && Array.isArray(CAT_NAMES)) CAT_NAMES.length = 0;
+
+  /* drop references to a checklist code that is not in the list any more */
+  var codes = {}, i;
+  for(i = 0; i < TEMPLATES.length; i++) codes[TEMPLATES[i].code] = 1;
+  var lists = [
+    typeof WOS !== 'undefined' ? WOS : null,
+    typeof PM_ROWS !== 'undefined' ? PM_ROWS : null,
+    typeof ASSETS !== 'undefined' ? ASSETS : null
+  ];
+  lists.forEach(function(list){
+    if(!Array.isArray(list)) return;
+    list.forEach(function(row){
+      if(!row) return;
+      if(row.tpl && !codes[row.tpl]) row.tpl = '';
+      if('cat' in row) row.cat = '';
+    });
+  });
+
+  STATE.tplSeed = TPL_SEED_VERSION;
+  try{ if(typeof refreshWo === 'function') refreshWo(); }catch(e){}
+  /* persist the cleaned lists so the next browser opens the same data */
+  setTimeout(function(){ try{ storeSave(); }catch(e){} }, 80);
+  return true;
 }

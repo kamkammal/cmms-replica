@@ -1,0 +1,6 @@
+  if(e.target.dataset.catQ!==undefined){
+    CAT.q = e.target.value; CAT.page = 1;
+    clearTimeout(window.__catq);
+    window.__catq = setTimeout(refreshCat, 180);
+    return;
+  }
