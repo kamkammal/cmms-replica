@@ -2383,6 +2383,18 @@ html, body {
 .sfa-msel-opt.on { background: var(--brand-soft); color: var(--brand-ink); font-weight: 650; }
 .sfa-msel-opt.on .dot { opacity: 1; color: var(--brand); }
 
+/* ---- uniqueness verdict on Username / User ID ---- */
+.sfa-inp-ok { border-color: var(--ok) !important; background: var(--ok-soft) !important; }
+.sfa-inp-bad { border-color: var(--bad) !important; background: var(--bad-soft) !important; }
+.sfa-uniq { display: block; margin-top: 5px; font-size: 11.5px; line-height: 1.35; }
+.sfa-uniq.ok { color: #0a7a55; }
+.sfa-uniq.bad { color: var(--bad); }
+
+/* ---- staff profile picture ---- */
+.sp-av-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sp-av { overflow: hidden; }
+.sp-av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
 </style>
 </head>
 <body>
@@ -2498,7 +2510,7 @@ window.MCUBE_CLOUD = { mode: 'off' };
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 39
+   Patches applied: 49
    · cloud layer
    · server auth
    · sign-in note
@@ -2528,6 +2540,16 @@ window.MCUBE_CLOUD = { mode: 'off' };
    · Staff records: id fallback (preview base)
    · Staff records: id fallback (list rows)
    · Staff records: id fallback (save route)
+   · Edit Staff: photo holder + button under it
+   · Edit Staff: drop Telegram ID row
+   · Edit Staff: drop Reporting Manager row
+   · Preview: drop Reporting Manager row
+   · Preview: drop Telegram ID row
+   · Preview: hero shows the photo
+   · Edit staff: refuse a duplicate username on save
+   · Edit staff: stop writing the removed fields
+   · Edit staff: photo action
+   · Contact & Employment heading (×4)
    · store write
    · store save call
    · store load
@@ -11650,7 +11672,7 @@ function spSites(s){
 }
 function spHero(s){
   return `<div class="card sp-hero">
-    <div class="sp-av">${esc(initials(s.name))}</div>
+    ${sfaAvatar(s)}
     <div class="sp-hero-l">
       <h2>${esc(s.name)}</h2>
       <div class="sp-pills">
@@ -11673,13 +11695,11 @@ function spRO(l, ic, v){
 function spPreviewBody(s){
   return `${spHero(s)}
   <div class="grid g-2">
-    <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; employment</h3></div><div class="card-b">
+    <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; Employment</h3></div><div class="card-b">
       <div class="sp-grid2">
         ${spRO('Gender','user',s.gender)}
         ${spRO('Employment','clip',s.emp)}
-        ${spRO('Reporting Manager','user',s.manager)}
         ${spRO('Status','check',s.status)}
-        ${spRO('Telegram ID','send',s.telegram)}
         ${spRO('Email','send',s.email)}
         ${spRO('Contact','bell',s.contact)}
         ${spRO('Emergency Contact','bell',s.emergency)}
@@ -11712,14 +11732,16 @@ function spEditBody(s){
   const mgrList = STAFF.filter(x=>x.name!==s.name).map(x=>[x.name,x.name]);
   const opts = {req:true};
   return `<div class="card sp-hero">
-      <div class="sp-av">${esc(initials(s.name))}</div>
+      <div class="sp-av-col">
+        ${sfaAvatar(s)}
+        <button class="btn btn-sm sp-upload" data-act="sp-photo" data-u="${esc(sfaKey)}">${icon('upload')}${s.photo?'Change photo':'Upload photo'}</button>
+      </div>
       <div class="sp-hero-l">
         <h2>${esc(s.name)}</h2>
         <div class="sp-pills">
           <span class="sp-pill">${icon('user','i')}${esc(s.username)}</span>
           <span class="sp-pill">${icon('clip','i')}${esc(s.userId)}</span>
         </div>
-        <button class="btn btn-sm sp-upload" style="margin-top:10px" data-act="upload">${icon('upload')}Upload</button>
       </div>
     </div>
     <div class="grid g-2">
@@ -11732,15 +11754,13 @@ function spEditBody(s){
         ${spRow('Site',spSelect('sfSite',siteList,s.site),true)}
         ${spRow('NRIC',`<input class="inp" id="sfNric" value="${esc(s.nric||'')}">`)}
       </div></div></div>
-      <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; employment</h3></div><div class="card-b"><div class="sp-form">
+      <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; Employment</h3></div><div class="card-b"><div class="sp-form">
         ${spRow('Gender',spSelect('sfGender',[['Male','Male'],['Female','Female']],s.gender),true)}
-        ${spRow('Telegram ID',`<input class="inp" id="sfTelegram" value="${esc(s.telegram||'')}" placeholder="">`)}
         ${spRow('Email',`<input class="inp" id="sfEmail" value="${esc(s.email||'')}">`,true)}
         ${spRow('Contact',`<input class="inp" id="sfContact" value="${esc(s.contact||'')}">`)}
         ${spRow('Emergency Contact',`<input class="inp" id="sfEmergency" value="${esc(s.emergency||'')}">`)}
         ${spRow('Employment',spSelect('sfEmp',empList,s.emp),true)}
         ${spRow('Status',spSelect('sfStatus',[['Active','Active'],['In-Active','In-Active']],s.status),true)}
-        ${spRow('Reporting Manager',spSelect('sfManager',mgrList,s.manager,'Select Reporting Manager'))}
       </div></div></div>
     </div>
     <div class="card" style="margin-top:14px"><div class="card-h"><h3>${icon('cal')}Key Dates</h3></div><div class="card-b">
@@ -11981,7 +12001,7 @@ function newStaffForm(){
         ${f('NRIC',`<input class="inp" placeholder="000000-00-0000">`)}
         ${f('Default password',`<button class="btn" style="width:100%;justify-content:center;background:var(--ok-soft);border-color:transparent;color:#0a7a55;font-family:monospace" data-act="reveal-pw">** Click to reveal password **</button>`,{q:true})}
       </div></div>
-      <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; employment</h3></div><div class="card-b">
+      <div class="card"><div class="card-h"><h3>${icon('users')}Contact &amp; Employment</h3></div><div class="card-b">
         ${f('Gender',`<select class="inp"><option>Male</option><option>Female</option></select>`,{req:true})}
         ${f('Email',`<input class="inp" placeholder="name@m-cube.com.my">`,{req:true})}
         ${f('Contact',`<input class="inp" placeholder="012-000 0000">`)}
@@ -14529,7 +14549,7 @@ function profProfileTab(s){
   return `<div class="pf-cols">
     <div class="pf-col">
       <div class="card">
-        <div class="card-h"><h3>${icon('user','i')} Contact &amp; employment</h3></div>
+        <div class="card-h"><h3>${icon('user','i')} Contact &amp; Employment</h3></div>
         <div class="card-b">
           <div class="pf-grid">
             ${upField('Gender', s.gender, false, 'user')}
@@ -15487,10 +15507,12 @@ async function handleActionCore(el){
       const g = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
       const name = g('sfName');
       if(!name){ toast('Name is required'); break; }
+      const unameIssue = sfaUniqIssue('username', g('sfUsername'), s);
+      if(unameIssue){ toast(unameIssue); break; }
       Object.assign(s, {name, username:g('sfUsername'), position:g('sfPosition'), dept:g('sfDept'),
-        site:g('sfSite'), nric:g('sfNric'), gender:g('sfGender'), telegram:g('sfTelegram'),
+        site:g('sfSite'), nric:g('sfNric'), gender:g('sfGender'),
         email:g('sfEmail'), contact:g('sfContact'), emergency:g('sfEmergency'), emp:g('sfEmp'),
-        status:g('sfStatus'), manager:g('sfManager'), dateJoin:g('sfJoin'),
+        status:g('sfStatus'), dateJoin:g('sfJoin'),
         dateConfirm:g('sfConfirm'), contractEnd:g('sfEnd')});
       toast('Staff details saved');
       (async () => {
@@ -15501,6 +15523,7 @@ async function handleActionCore(el){
       render();
       break;
     }
+    case 'sp-photo': sfaPickPhoto(el.dataset.u); break;
     case 'sp-delete': sfaAskDeleteStaff(el.dataset.u); break;
     case 'sp-delete-yes': sfaDeleteStaff(el.dataset.u); break;
     case 'sp-reset-pw': openResetPw(el.dataset.u); break;
@@ -16752,9 +16775,10 @@ function sfaAddStaff(){
   if (!username) missing.push('Username');
   if (!email) missing.push('Email');
   if (missing.length) { toast('Please fill: ' + missing.join(', ')); return; }
-  if (STAFF.some(s => String(s.username).toLowerCase() === username.toLowerCase())) {
-    toast('That username is already on the register'); return;
-  }
+  const dupUser = sfaUniqIssue('username', username, null);
+  if (dupUser) { toast(dupUser); return; }
+  const dupId = sfaUniqIssue('userid', sfaStaffValue('User ID'), null);
+  if (dupId) { toast(dupId); return; }
   const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
   /* User System Site is a multi-select now: every ticked site goes into access[] */
   const ticked = [...document.querySelectorAll('#view input[data-sfa-site]')]
@@ -16984,6 +17008,144 @@ function sfaDeleteStaff(id){
   })();
   location.hash = '#/administration/staff';
   render();
+}
+
+/* ---------------- staff photo, and unique Username / User ID ----------------
+ * The plugin's upload button only toasted, and nothing stopped two people
+ * sharing a username or a User ID. Both are handled here: the photo is decoded,
+ * squared and shrunk in the browser before it is stored on the staff row, and
+ * the uniqueness verdict is painted under the field when you leave it. */
+
+function sfaAvatar(s) {
+  if (s && s.photo) return `<div class="sp-av"><img src="${esc(s.photo)}" alt=""></div>`;
+  return `<div class="sp-av">${esc(initials((s && s.name) || ''))}</div>`;
+}
+
+/* Returns '' when the value is free (or empty), otherwise the reason to show. */
+function sfaUniqIssue(kind, raw, exclude) {
+  const v = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!v) return '';
+  const list = (typeof STAFF !== 'undefined' ? STAFF : []);
+  const hit = list.find(x => {
+    if (exclude && x === exclude) return false;
+    const other = kind === 'username' ? x.username : x.userId;
+    return String(other == null ? '' : other).trim().toLowerCase() === v;
+  });
+  if (!hit) return '';
+  const who = hit.name || 'another staff member';
+  const ref = kind === 'username' ? (hit.username || '') : (hit.userId || '');
+  return (kind === 'username' ? 'Username already used by ' : 'User ID already used by ')
+    + who + (ref ? ' (' + ref + ')' : '');
+}
+
+/* the row being edited, so its own values are not counted as duplicates */
+function sfaEditingStaff() {
+  const m = String(location.hash || '').match(/^#\/administration\/staff\/([^\/]+)\/edit/);
+  if (!m) return null;
+  try { return spStaff(decodeURIComponent(m[1])); } catch (e) { return null; }
+}
+
+function sfaUniqKindOf(input) {
+  const row = input && input.closest ? input.closest('#view .frow') : null;
+  if (!row) return '';
+  const lab = row.querySelector('label');
+  if (!lab) return '';
+  const key = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+  if (key === 'username') return 'username';
+  if (key === 'user id') return 'userid';
+  return '';
+}
+
+function sfaPaintUniq(input) {
+  const kind = sfaUniqKindOf(input);
+  if (!kind) return;
+  const box = input.parentElement;
+  if (!box) return;
+  let msg = box.querySelector('.sfa-uniq');
+  if (!msg) { msg = document.createElement('div'); msg.className = 'sfa-uniq'; box.appendChild(msg); }
+
+  input.classList.remove('sfa-inp-ok', 'sfa-inp-bad');
+  msg.className = 'sfa-uniq';
+  msg.textContent = '';
+  if (!String(input.value || '').trim()) return;
+
+  const issue = sfaUniqIssue(kind, input.value, sfaEditingStaff());
+  if (issue) {
+    input.classList.add('sfa-inp-bad');
+    msg.classList.add('bad');
+    msg.textContent = issue;
+  } else {
+    input.classList.add('sfa-inp-ok');
+    msg.classList.add('ok');
+    msg.textContent = (kind === 'username' ? 'Username' : 'User ID') + ' is available';
+  }
+}
+
+/* check when the field is left, clear the verdict while it is being changed */
+document.addEventListener('focusout', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  sfaPaintUniq(el);
+});
+
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  if (!sfaUniqKindOf(el)) return;
+  el.classList.remove('sfa-inp-ok', 'sfa-inp-bad');
+  const msg = el.parentElement && el.parentElement.querySelector('.sfa-uniq');
+  if (msg) { msg.className = 'sfa-uniq'; msg.textContent = ''; }
+});
+
+/* ---------------- profile photo ---------------- */
+function sfaPickPhoto(key) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+  picker.style.display = 'none';
+  document.body.appendChild(picker);
+
+  picker.addEventListener('change', function () {
+    const file = picker.files && picker.files[0];
+    picker.remove();
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('Please choose an image file'); return; }
+    if (file.size > 12 * 1024 * 1024) { toast('That image is too large — pick one under 12 MB'); return; }
+
+    const reader = new FileReader();
+    reader.onerror = function () { toast('Could not read that image'); };
+    reader.onload = function () {
+      const img = new Image();
+      img.onerror = function () { toast('Could not read that image'); };
+      img.onload = function () {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+
+        let data;
+        try { data = canvas.toDataURL('image/jpeg', 0.82); }
+        catch (e) { toast('Could not use that image'); return; }
+
+        const rec = spStaff(key);
+        if (!rec) { toast('That staff record no longer exists'); return; }
+        rec.photo = data;
+        toast('Photo updated');
+        (async () => {
+          try { await storeSave(); toast('Saved — profile picture updated'); }
+          catch (e) { toast('Could not save the picture: ' + e.message); }
+        })();
+        render();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  picker.click();
 }
 
 </script>

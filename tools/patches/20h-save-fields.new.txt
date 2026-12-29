@@ -1,0 +1,4 @@
+      const name = g('sfName');
+      if(!name){ toast('Name is required'); break; }
+      const unameIssue = sfaUniqIssue('username', g('sfUsername'), s);
+      if(unameIssue){ toast(unameIssue); break; }

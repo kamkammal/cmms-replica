@@ -162,6 +162,19 @@ replacePair('Staff records: id fallback (list rows)', '19j-list-href-key');
 replacePair('Staff records: id fallback (save route)', '19k-save-hash-key');
 js = js + patch('19z-staff-edit-helpers.js.txt');
 
+/* ---- 20. staff records: photo, unique username / user id, trimmed edit form ---- */
+replacePair('Edit Staff: photo holder + button under it', '20a-edit-hero');
+replacePair('Edit Staff: drop Telegram ID row', '20b-edit-remove-telegram');
+replacePair('Edit Staff: drop Reporting Manager row', '20c-edit-remove-manager');
+replacePair('Preview: drop Reporting Manager row', '20d-preview-remove-manager');
+replacePair('Preview: drop Telegram ID row', '20e-preview-remove-telegram');
+replacePair('Preview: hero shows the photo', '20g-preview-hero-photo');
+replacePair('Edit staff: refuse a duplicate username on save', '20h-save-fields');
+replacePair('Edit staff: stop writing the removed fields', '20i-save-drop-fields');
+replacePair('Edit staff: photo action', '20j-photo-case');
+replaceEverywhere('Contact & Employment heading', 'Contact &amp; employment', 'Contact &amp; Employment', 4);
+js = js + patch('20z-staff-photo-unique.js.txt');
+
 /* 4. writes go to the browser cache *and* to R2 */
 replaceOnce(
   'store write',

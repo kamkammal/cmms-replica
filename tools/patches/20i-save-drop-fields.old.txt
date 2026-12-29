@@ -1,0 +1,3 @@
+        site:g('sfSite'), nric:g('sfNric'), gender:g('sfGender'), telegram:g('sfTelegram'),
+        email:g('sfEmail'), contact:g('sfContact'), emergency:g('sfEmergency'), emp:g('sfEmp'),
+        status:g('sfStatus'), manager:g('sfManager'), dateJoin:g('sfJoin'),

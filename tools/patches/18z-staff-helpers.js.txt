@@ -35,9 +35,10 @@ function sfaAddStaff(){
   if (!username) missing.push('Username');
   if (!email) missing.push('Email');
   if (missing.length) { toast('Please fill: ' + missing.join(', ')); return; }
-  if (STAFF.some(s => String(s.username).toLowerCase() === username.toLowerCase())) {
-    toast('That username is already on the register'); return;
-  }
+  const dupUser = sfaUniqIssue('username', username, null);
+  if (dupUser) { toast(dupUser); return; }
+  const dupId = sfaUniqIssue('userid', sfaStaffValue('User ID'), null);
+  if (dupId) { toast(dupId); return; }
   const site = sfaStaffValue('Site') || (typeof SITE_CODES !== 'undefined' && SITE_CODES[0]) || 'HQ';
   /* User System Site is a multi-select now: every ticked site goes into access[] */
   const ticked = [...document.querySelectorAll('#view input[data-sfa-site]')]

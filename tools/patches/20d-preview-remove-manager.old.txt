@@ -1,0 +1,1 @@
+        ${spRO('Reporting Manager','user',s.manager)}

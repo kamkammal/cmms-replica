@@ -1,0 +1,138 @@
+
+/* ---------------- staff photo, and unique Username / User ID ----------------
+ * The plugin's upload button only toasted, and nothing stopped two people
+ * sharing a username or a User ID. Both are handled here: the photo is decoded,
+ * squared and shrunk in the browser before it is stored on the staff row, and
+ * the uniqueness verdict is painted under the field when you leave it. */
+
+function sfaAvatar(s) {
+  if (s && s.photo) return `<div class="sp-av"><img src="${esc(s.photo)}" alt=""></div>`;
+  return `<div class="sp-av">${esc(initials((s && s.name) || ''))}</div>`;
+}
+
+/* Returns '' when the value is free (or empty), otherwise the reason to show. */
+function sfaUniqIssue(kind, raw, exclude) {
+  const v = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!v) return '';
+  const list = (typeof STAFF !== 'undefined' ? STAFF : []);
+  const hit = list.find(x => {
+    if (exclude && x === exclude) return false;
+    const other = kind === 'username' ? x.username : x.userId;
+    return String(other == null ? '' : other).trim().toLowerCase() === v;
+  });
+  if (!hit) return '';
+  const who = hit.name || 'another staff member';
+  const ref = kind === 'username' ? (hit.username || '') : (hit.userId || '');
+  return (kind === 'username' ? 'Username already used by ' : 'User ID already used by ')
+    + who + (ref ? ' (' + ref + ')' : '');
+}
+
+/* the row being edited, so its own values are not counted as duplicates */
+function sfaEditingStaff() {
+  const m = String(location.hash || '').match(/^#\/administration\/staff\/([^\/]+)\/edit/);
+  if (!m) return null;
+  try { return spStaff(decodeURIComponent(m[1])); } catch (e) { return null; }
+}
+
+function sfaUniqKindOf(input) {
+  const row = input && input.closest ? input.closest('#view .frow') : null;
+  if (!row) return '';
+  const lab = row.querySelector('label');
+  if (!lab) return '';
+  const key = (lab.innerText || '').split('\n')[0].replace(/\*/g, '').trim().toLowerCase();
+  if (key === 'username') return 'username';
+  if (key === 'user id') return 'userid';
+  return '';
+}
+
+function sfaPaintUniq(input) {
+  const kind = sfaUniqKindOf(input);
+  if (!kind) return;
+  const box = input.parentElement;
+  if (!box) return;
+  let msg = box.querySelector('.sfa-uniq');
+  if (!msg) { msg = document.createElement('div'); msg.className = 'sfa-uniq'; box.appendChild(msg); }
+
+  input.classList.remove('sfa-inp-ok', 'sfa-inp-bad');
+  msg.className = 'sfa-uniq';
+  msg.textContent = '';
+  if (!String(input.value || '').trim()) return;
+
+  const issue = sfaUniqIssue(kind, input.value, sfaEditingStaff());
+  if (issue) {
+    input.classList.add('sfa-inp-bad');
+    msg.classList.add('bad');
+    msg.textContent = issue;
+  } else {
+    input.classList.add('sfa-inp-ok');
+    msg.classList.add('ok');
+    msg.textContent = (kind === 'username' ? 'Username' : 'User ID') + ' is available';
+  }
+}
+
+/* check when the field is left, clear the verdict while it is being changed */
+document.addEventListener('focusout', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  sfaPaintUniq(el);
+});
+
+document.addEventListener('input', function (ev) {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  if (!sfaUniqKindOf(el)) return;
+  el.classList.remove('sfa-inp-ok', 'sfa-inp-bad');
+  const msg = el.parentElement && el.parentElement.querySelector('.sfa-uniq');
+  if (msg) { msg.className = 'sfa-uniq'; msg.textContent = ''; }
+});
+
+/* ---------------- profile photo ---------------- */
+function sfaPickPhoto(key) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+  picker.style.display = 'none';
+  document.body.appendChild(picker);
+
+  picker.addEventListener('change', function () {
+    const file = picker.files && picker.files[0];
+    picker.remove();
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('Please choose an image file'); return; }
+    if (file.size > 12 * 1024 * 1024) { toast('That image is too large — pick one under 12 MB'); return; }
+
+    const reader = new FileReader();
+    reader.onerror = function () { toast('Could not read that image'); };
+    reader.onload = function () {
+      const img = new Image();
+      img.onerror = function () { toast('Could not read that image'); };
+      img.onload = function () {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+
+        let data;
+        try { data = canvas.toDataURL('image/jpeg', 0.82); }
+        catch (e) { toast('Could not use that image'); return; }
+
+        const rec = spStaff(key);
+        if (!rec) { toast('That staff record no longer exists'); return; }
+        rec.photo = data;
+        toast('Photo updated');
+        (async () => {
+          try { await storeSave(); toast('Saved — profile picture updated'); }
+          catch (e) { toast('Could not save the picture: ' + e.message); }
+        })();
+        render();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  picker.click();
+}

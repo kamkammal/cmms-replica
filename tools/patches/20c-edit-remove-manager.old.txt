@@ -1,0 +1,1 @@
+        ${spRow('Reporting Manager',spSelect('sfManager',mgrList,s.manager,'Select Reporting Manager'))}

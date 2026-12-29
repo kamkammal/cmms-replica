@@ -1,0 +1,1 @@
+    ${sfaAvatar(s)}

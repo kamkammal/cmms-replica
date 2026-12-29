@@ -1,0 +1,1 @@
+    <div class="sp-av">${esc(initials(s.name))}</div>

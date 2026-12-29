@@ -1,0 +1,11 @@
+  return `<div class="card sp-hero">
+      <div class="sp-av">${esc(initials(s.name))}</div>
+      <div class="sp-hero-l">
+        <h2>${esc(s.name)}</h2>
+        <div class="sp-pills">
+          <span class="sp-pill">${icon('user','i')}${esc(s.username)}</span>
+          <span class="sp-pill">${icon('clip','i')}${esc(s.userId)}</span>
+        </div>
+        <button class="btn btn-sm sp-upload" style="margin-top:10px" data-act="upload">${icon('upload')}Upload</button>
+      </div>
+    </div>

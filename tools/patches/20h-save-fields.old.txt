@@ -1,0 +1,2 @@
+      const name = g('sfName');
+      if(!name){ toast('Name is required'); break; }

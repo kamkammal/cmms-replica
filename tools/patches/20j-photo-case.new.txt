@@ -1,0 +1,2 @@
+    case 'sp-photo': sfaPickPhoto(el.dataset.u); break;
+    case 'sp-delete': sfaAskDeleteStaff(el.dataset.u); break;
