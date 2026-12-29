@@ -1,0 +1,1 @@
+      <td class="num" title="Checklist rows that use this type">${tplTypeUse(t.id)}</td>

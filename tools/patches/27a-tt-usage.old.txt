@@ -1,0 +1,1 @@
+      <td class="num">${TASKS.filter(x=>typeIdFor(x.type)===t.id).length}</td>

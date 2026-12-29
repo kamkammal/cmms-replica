@@ -2547,7 +2547,7 @@ window.MCUBE_TPL = {"version":"tpl-2026-12","TASK_TYPES":[{"id":"description","l
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 79
+   Patches applied: 81
    · cloud layer
    · server auth
    · sign-in note
@@ -2611,6 +2611,8 @@ window.MCUBE_TPL = {"version":"tpl-2026-12","TASK_TYPES":[{"id":"description","l
    · WO templates: task list pager
    · WO templates: task list search box
    · WO templates: page subtitle without categories
+   · Task types: usage is counted from the checklists
+   · Task types: the usage column reads the new count
    · WO templates: task types from the sheet
    · WO templates: multiple option sets from the sheet
    · WO templates: checklists from the sheet
@@ -14174,6 +14176,20 @@ function saveChecklist(){
 }
 
 /* ---------- task types ---------- */
+/* "Used in" counts checklist rows, not task-library names.
+   A task name can carry only one type in the Task list, so a name that is a
+   Multiple Option row in one checklist and a Sub-Title in another hides the
+   second use — which is exactly why Sub-Title read 0 while the sheet has two
+   of them. Counting the rows of every template answers the question the
+   column is asking: how much of the work actually uses this type. */
+function tplTypeUse(id){
+  var n = 0, i, j, rows;
+  for(i = 0; i < TEMPLATES.length; i++){
+    rows = (TEMPLATES[i] && TEMPLATES[i].tasks) || [];
+    for(j = 0; j < rows.length; j++) if((rows[j].t || '') === id) n++;
+  }
+  return n;
+}
 function taskTypesPanel(){
   return `<div class="card">
     <div class="card-h"><h3>Task Types</h3><div class="right">
@@ -14184,7 +14200,7 @@ function taskTypesPanel(){
       <td class="num">${i+1}</td>
       <td style="font-weight:600">${esc(t.l)}</td>
       <td class="muted">${esc(t.hint)}</td>
-      <td class="num">${TASKS.filter(x=>typeIdFor(x.type)===t.id).length}</td>
+      <td class="num" title="Checklist rows that use this type">${tplTypeUse(t.id)}</td>
       <td style="white-space:nowrap"><button class="btn btn-sm" data-act="tt-edit" data-i="${i}">Edit</button>
         <button class="btn btn-sm" style="color:#b91c1c;border-color:#f3cccc" data-act="tt-del" data-i="${i}">Remove</button></td>
     </tr>`).join('')}</tbody></table></div>

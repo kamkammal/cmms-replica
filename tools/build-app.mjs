@@ -209,6 +209,10 @@ replacePair('WO templates: task list pager', '26r-tk-page');
 replacePair('WO templates: task list search box', '26s-tk-q');
 replacePair('WO templates: page subtitle without categories', '26t-subtitle');
 
+/* ---- 27. Task Types: "Used in" counts checklist rows, not task names ---- */
+replacePair('Task types: usage is counted from the checklists', '27b-tt-helper');
+replacePair('Task types: the usage column reads the new count', '27a-tt-usage');
+
 /* the four master lists now come from the sheet, not from the bundle */
 replaceRegion(
   'WO templates: task types from the sheet',

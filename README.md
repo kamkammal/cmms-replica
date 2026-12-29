@@ -317,7 +317,7 @@ client's `CHECKLIST_All.xlsx` (sheet `Checklist`), not from the plugin's demo da
 | --- | --- | --- |
 | Checklist | 128 templates · 3,095 task rows | one template per template name in column B; column C is the system-site list |
 | Task | 1,196 | every task name in column D, de-duplicated by name (the app keys tasks by name) |
-| Task Types | 6 | Description · Number Only · Sub-Title · Meters · Break Page · Multiple Options |
+| Task Types | 6 | Description · Number Only · Sub-Title · Meters · Break Page · Multiple Options; **Used in** counts checklist rows, so the six add up to 3,095 |
 | Multiple Option | 18 sets | every `Multiple | <NAME>` value in column E, options left empty |
 
 The Category tab and its list are gone, together with every reference to it.

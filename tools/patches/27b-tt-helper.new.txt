@@ -1,0 +1,15 @@
+/* "Used in" counts checklist rows, not task-library names.
+   A task name can carry only one type in the Task list, so a name that is a
+   Multiple Option row in one checklist and a Sub-Title in another hides the
+   second use — which is exactly why Sub-Title read 0 while the sheet has two
+   of them. Counting the rows of every template answers the question the
+   column is asking: how much of the work actually uses this type. */
+function tplTypeUse(id){
+  var n = 0, i, j, rows;
+  for(i = 0; i < TEMPLATES.length; i++){
+    rows = (TEMPLATES[i] && TEMPLATES[i].tasks) || [];
+    for(j = 0; j < rows.length; j++) if((rows[j].t || '') === id) n++;
+  }
+  return n;
+}
+function taskTypesPanel(){
