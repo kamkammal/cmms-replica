@@ -338,7 +338,7 @@ Column E is translated on the way in: `Multiple | GAB` becomes the app's
 ## Assets > List: the Import / Export menu
 
 The toolbar button used to be rendered disabled. It is now a dropdown with two Import
-entries (`Replace Asset List`, `Add Assets`) and one Export entry (`All Assets (Excel)`).
+entries (`Replace Asset List`, `Add Asset In Bulk`) and one Export entry (`All Assets (Excel)`).
 Picking one closes the menu and stops there — the file handling is not built yet, so
 nothing is read, written or downloaded.
 

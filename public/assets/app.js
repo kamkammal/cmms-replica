@@ -14900,7 +14900,7 @@ function ieMenuHtml(){
   return '<div class="ie-menu' + (IEV.open ? ' show' : '') + '" id="ieMenu" role="menu">'
     + '<div class="ie-sect">Import</div>'
     + it('replace', 'Replace Asset List', 'upload')
-    + it('add', 'Add Assets', 'plus')
+    + it('add', 'Add Asset In Bulk', 'upload')
     + '<div class="ie-rule"></div>'
     + '<div class="ie-sect">Export</div>'
     + it('excel', 'All Assets (Excel)', 'dl')
