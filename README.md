@@ -374,10 +374,14 @@ Picks an `.xlsx` / `.xlsm` (the picker takes nothing else; a `.csv` or the old `
 gets a toast saying why), reads the **first worksheet**, and adds one asset per row the
 same way the New Asset page does.
 
-- **Reading starts in column B.** Client sheets number their rows in column A
-  (`No.`, 1, 2, 3 …); that column is ignored, so Asset No is always taken from the
-  real `Asset No` column. A sheet that genuinely keeps Asset No in column A — a file
-  exported from this app — is picked up by the fallback.
+- **Reading starts in row 3, column B.** Client sheets label their columns in row 1,
+  keep an example in row 2 (`No.`, 1, `AHU-XX-000`, …) and start the real assets on
+  row 3; column A holds that running number only. So column A is ignored and row 2 is
+  never imported. A sheet that genuinely keeps Asset No in column A — a file exported
+  from this app — is picked up by the fallback.
+- **A file this app exported keeps its first asset in row 2** and imports back whole:
+  the export stamps `<Application>M-Cube CMMS</Application>` into `docProps/app.xml`,
+  and Import reads data from row 2 for those files only. Anything else starts on row 3.
 - **Headers are matched by name**, so a file exported from this app imports straight
   back: `Asset No`, `Asset Name`, `System Site`, `Asset Location`, `Asset Section`,
   `Asset Group`, `Asset Type`, `Make`, `Model Number`, `Serial Number`,
@@ -399,6 +403,17 @@ The sheet is read in the browser: a zip reader plus the worksheet XML, with the
 browser's `DecompressionStream` for deflate — no dependency, CSP still `script-src 'self'`.
 Import is idempotent: running the same file twice adds nothing the second time.
 The **Replace Asset List** entry still only closes the menu.
+
+### An asset number with `"` `(`, a space or a `/` used to be un-deletable
+
+The Asset No travels in the address bar (`#/asset/<number>`), and the router handed the
+**still percent-encoded** segment to the pages: `"SU-A-01" (Must be unique)` opened as
+`%22SU-A-01%22%20(Must%20be%20unique)`, Edit encoded it a second time, and Delete then
+looked for a number that does not exist — so the confirm dialog appeared, the toast said
+deleted, and the row stayed. Now every asset route (`detail`, `edit`, `logs`, `schedule`,
+`maintenance`) and the Detail crumb decode the segment exactly once, and Delete matches
+the register loosely (trimmed, case-insensitive) and saves, so the row really goes.
+Plain numbers such as `SUNWAY-AHU-999` behave exactly as before.
 
 ## Notes on the original plugin
 

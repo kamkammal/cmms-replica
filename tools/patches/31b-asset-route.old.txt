@@ -1,0 +1,6 @@
+  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeURIComponent(r.param));
+  if(r.mod==='asset' && r.param==='schedule' && r.param2==='edit') return ()=>assetScheduleEdit(r.sec || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='schedule') return ()=>assetSchedule(r.sec || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='logs') return ()=>assetLogs(r.sec || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='maintenance') return ()=>assetMaintenance(r.sec || ASSETS[0].no);
+  if(r.mod==='asset') return ()=>assetDetail(r.sec || ASSETS[0].no);

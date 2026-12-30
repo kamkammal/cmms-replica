@@ -1,0 +1,1 @@
+let lastRoute = {mod:'dashboard', sec:'overview', param:null};

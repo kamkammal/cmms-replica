@@ -1,0 +1,9 @@
+/* a hash segment arrives percent-encoded — the Asset No `"SU-A-01" (Must be unique)`
+   travels as %22SU-A-01%22%20(Must%20be%20unique). Decode it exactly once before use,
+   or the page looks up a number that does not exist: the asset opens as a made-up
+   row and Delete has nothing to remove. */
+function decodeSeg(v){
+  const s = v == null ? '' : String(v);
+  try { return decodeURIComponent(s); } catch(e){ return s; }
+}
+let lastRoute = {mod:'dashboard', sec:'overview', param:null};

@@ -227,6 +227,12 @@ js = js + patch('29z-assets-export.js.txt');
 /* ---- 30. Assets > List: Add Asset In Bulk (read the client's own .xlsx) ---- */
 replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', '30a-bulk-pick');
 js = js + patch('30z-assets-bulk-import.js.txt');
+
+/* ---- 31. an asset number in the address bar is percent-encoded ---- */
+replacePair('Assets: decode the asset number in the route (detail, edit, logs, schedule)', '31b-asset-route');
+replacePair('Assets: the Detail crumb does not encode an encoded number twice', '31c-crumb');
+replacePair('Assets: Delete matches the register loosely and saves', '31d-delete-asset');
+replaceOnce('decodeSeg helper', "let lastRoute = {mod:'dashboard', sec:'overview', param:null};", patch('31a-decode-seg.new.txt').trimEnd());
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */

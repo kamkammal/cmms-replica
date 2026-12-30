@@ -1,0 +1,27 @@
+function anDeleteAsset(no){
+  const raw = no || ANED.no;
+  if(!raw) return;
+  /* the number in the dialog may still carry an encoding, a stray space or a
+     different case — match the register loosely, so Delete really deletes */
+  const key = decodeSeg(raw).trim();
+  const same = v => String(v == null ? '' : v).trim().toLowerCase() === key.toLowerCase();
+  const real = ASSETS.findIndex(x=>x.no===raw || x.no===key || same(x.no));
+  const row  = (typeof ASSET_ROWS !== 'undefined') ? ASSET_ROWS.findIndex(x=>x.no===raw || x.no===key || same(x.no)) : -1;
+  if(real < 0 && row < 0){
+    closeAdDelete();
+    toast('Asset ' + key + ' is not in the register — nothing to delete');
+    anLeaveEdit();
+    location.hash = '#/assets/list';
+    return;
+  }
+  const gone = real >= 0 ? ASSETS[real].no : ASSET_ROWS[row].no;
+  if(real >= 0) ASSETS.splice(real, 1);
+  if(row >= 0) ASSET_ROWS.splice(row, 1);
+  if(typeof ASSET_META !== 'undefined' && ASSET_META[gone]) delete ASSET_META[gone];
+  alogAdd(gone, 'Deleted the asset ' + gone + ' from the asset register');
+  closeAdDelete();
+  toast('Asset ' + gone + ' deleted');
+  anLeaveEdit();
+  location.hash = '#/assets/list';
+  try { if(typeof storeSave === 'function') storeSave(); } catch(e){}
+}

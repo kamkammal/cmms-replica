@@ -1,0 +1,15 @@
+function anDeleteAsset(no){
+  const key = no || ANED.no;
+  if(!key) return;
+  const i = ASSETS.findIndex(x=>x.no===key);
+  if(i >= 0) ASSETS.splice(i, 1);
+  if(typeof ASSET_ROWS !== 'undefined'){
+    const j = ASSET_ROWS.findIndex(x=>x.no===key);
+    if(j >= 0) ASSET_ROWS.splice(j, 1);
+  }
+  alogAdd(key, 'Deleted the asset ' + key + ' from the asset register');
+  closeAdDelete();
+  toast('Asset '+key+' deleted');
+  anLeaveEdit();
+  location.hash = '#/assets/list';
+}

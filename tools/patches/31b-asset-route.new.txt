@@ -1,0 +1,6 @@
+  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeSeg(r.param));
+  if(r.mod==='asset' && r.param==='schedule' && r.param2==='edit') return ()=>assetScheduleEdit(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='schedule') return ()=>assetSchedule(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='logs') return ()=>assetLogs(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='maintenance') return ()=>assetMaintenance(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset') return ()=>assetDetail(decodeSeg(r.sec) || ASSETS[0].no);

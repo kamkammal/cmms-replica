@@ -442,11 +442,19 @@ function exWorkbook(rows){
     + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
     + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
     + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
     + '</Types>';
   var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
     + '</Relationships>';
+  /* the file says who wrote it, so Import knows a downloaded export keeps its first
+     asset in row 2 (a hand-made sheet keeps its example row there instead) */
+  var app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"'
+    + ' xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+    + '<Application>M-Cube CMMS</Application></Properties>';
   var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -470,6 +478,7 @@ function exWorkbook(rows){
   return exZip([
     { name:'[Content_Types].xml', data:exUtf8(ct) },
     { name:'_rels/.rels', data:exUtf8(rels) },
+    { name:'docProps/app.xml', data:exUtf8(app) },
     { name:'xl/workbook.xml', data:exUtf8(wb) },
     { name:'xl/_rels/workbook.xml.rels', data:exUtf8(wbRels) },
     { name:'xl/styles.xml', data:exUtf8(styles) },

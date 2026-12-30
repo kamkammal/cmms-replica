@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 88
+   Patches applied: 92
    · cloud layer
    · server auth
    · sign-in note
@@ -77,6 +77,10 @@
    · Assets export: the sheet search boxes
    · Assets export: Export opens the sheet
    · Assets bulk import: Import -> Add Asset In Bulk opens the picker
+   · Assets: decode the asset number in the route (detail, edit, logs, schedule)
+   · Assets: the Detail crumb does not encode an encoded number twice
+   · Assets: Delete matches the register loosely and saves
+   · decodeSeg helper
    · WO templates: task types from the sheet
    · WO templates: multiple option sets from the sheet
    · WO templates: checklists from the sheet
@@ -639,7 +643,7 @@ function crumbHref(label, i, parts, cur){
   }
   if(first==='Administration' && label==='Staff Records') return '#/administration/staff';
   /* on the Edit Asset page, "Detail" walks back to the asset it came from */
-  if(label==='Detail' && cur.sec==='edit' && cur.param) return '#/asset/' + encodeURIComponent(cur.param);
+  if(label==='Detail' && cur.sec==='edit' && cur.param) return '#/asset/' + encodeURIComponent(decodeSeg(cur.param));
   if(label==='List') return cur.mod==='dashboard' ? '#/dashboard/wos' : '#/'+cur.mod+'/list';
   if(label==='Overview') return '#/'+cur.mod+'/overview';
   return CRUMB_LINK[first] || CRUMB_HOME;
@@ -8508,19 +8512,31 @@ function closeAdDelete(){
   if(m){ m.classList.remove('show'); setTimeout(()=>{ if(m.parentNode) m.remove(); }, 160); }
 }
 function anDeleteAsset(no){
-  const key = no || ANED.no;
-  if(!key) return;
-  const i = ASSETS.findIndex(x=>x.no===key);
-  if(i >= 0) ASSETS.splice(i, 1);
-  if(typeof ASSET_ROWS !== 'undefined'){
-    const j = ASSET_ROWS.findIndex(x=>x.no===key);
-    if(j >= 0) ASSET_ROWS.splice(j, 1);
+  const raw = no || ANED.no;
+  if(!raw) return;
+  /* the number in the dialog may still carry an encoding, a stray space or a
+     different case — match the register loosely, so Delete really deletes */
+  const key = decodeSeg(raw).trim();
+  const same = v => String(v == null ? '' : v).trim().toLowerCase() === key.toLowerCase();
+  const real = ASSETS.findIndex(x=>x.no===raw || x.no===key || same(x.no));
+  const row  = (typeof ASSET_ROWS !== 'undefined') ? ASSET_ROWS.findIndex(x=>x.no===raw || x.no===key || same(x.no)) : -1;
+  if(real < 0 && row < 0){
+    closeAdDelete();
+    toast('Asset ' + key + ' is not in the register — nothing to delete');
+    anLeaveEdit();
+    location.hash = '#/assets/list';
+    return;
   }
-  alogAdd(key, 'Deleted the asset ' + key + ' from the asset register');
+  const gone = real >= 0 ? ASSETS[real].no : ASSET_ROWS[row].no;
+  if(real >= 0) ASSETS.splice(real, 1);
+  if(row >= 0) ASSET_ROWS.splice(row, 1);
+  if(typeof ASSET_META !== 'undefined' && ASSET_META[gone]) delete ASSET_META[gone];
+  alogAdd(gone, 'Deleted the asset ' + gone + ' from the asset register');
   closeAdDelete();
-  toast('Asset '+key+' deleted');
+  toast('Asset ' + gone + ' deleted');
   anLeaveEdit();
   location.hash = '#/assets/list';
+  try { if(typeof storeSave === 'function') storeSave(); } catch(e){}
 }
 
 function anMissing(){
@@ -11991,6 +12007,14 @@ function parseHash(){
   if(!p.length) return {mod:'dashboard', sec:'overview', param:null};
   return {mod:p[0], sec:p[1]||'', param:p[2]||null, param2:p[3]||null};
 }
+/* a hash segment arrives percent-encoded — the Asset No `"SU-A-01" (Must be unique)`
+   travels as %22SU-A-01%22%20(Must%20be%20unique). Decode it exactly once before use,
+   or the page looks up a number that does not exist: the asset opens as a made-up
+   row and Delete has nothing to remove. */
+function decodeSeg(v){
+  const s = v == null ? '' : String(v);
+  try { return decodeURIComponent(s); } catch(e){ return s; }
+}
 let lastRoute = {mod:'dashboard', sec:'overview', param:null};
 function currentRoute(){ return lastRoute; }
 
@@ -12209,12 +12233,12 @@ function resolveRoute(r){
   if(r.mod==='wo') return WOS.some(w=>w.no===r.sec)
     ? ()=>woDetail(r.sec)
     : ()=>notFoundCard('Work order '+(r.sec||'')+' not found','#/dashboard/wos','Back to work orders');
-  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeURIComponent(r.param));
-  if(r.mod==='asset' && r.param==='schedule' && r.param2==='edit') return ()=>assetScheduleEdit(r.sec || ASSETS[0].no);
-  if(r.mod==='asset' && r.param==='schedule') return ()=>assetSchedule(r.sec || ASSETS[0].no);
-  if(r.mod==='asset' && r.param==='logs') return ()=>assetLogs(r.sec || ASSETS[0].no);
-  if(r.mod==='asset' && r.param==='maintenance') return ()=>assetMaintenance(r.sec || ASSETS[0].no);
-  if(r.mod==='asset') return ()=>assetDetail(r.sec || ASSETS[0].no);
+  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeSeg(r.param));
+  if(r.mod==='asset' && r.param==='schedule' && r.param2==='edit') return ()=>assetScheduleEdit(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='schedule') return ()=>assetSchedule(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='logs') return ()=>assetLogs(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset' && r.param==='maintenance') return ()=>assetMaintenance(decodeSeg(r.sec) || ASSETS[0].no);
+  if(r.mod==='asset') return ()=>assetDetail(decodeSeg(r.sec) || ASSETS[0].no);
   if(r.mod==='settings' && r.sec==='template' && r.param) return ()=>templateBuilder(r.param);
   if(r.mod==='settings' && r.sec==='administration') return ()=>settingsAdministration(r.param||'position');
   if(r.mod==='settings' && r.sec==='general') return ()=>settingsGeneral(r.param||'welcome');
@@ -15339,11 +15363,19 @@ function exWorkbook(rows){
     + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
     + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
     + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
     + '</Types>';
   var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
     + '</Relationships>';
+  /* the file says who wrote it, so Import knows a downloaded export keeps its first
+     asset in row 2 (a hand-made sheet keeps its example row there instead) */
+  var app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"'
+    + ' xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+    + '<Application>M-Cube CMMS</Application></Properties>';
   var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     + ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -15367,6 +15399,7 @@ function exWorkbook(rows){
   return exZip([
     { name:'[Content_Types].xml', data:exUtf8(ct) },
     { name:'_rels/.rels', data:exUtf8(rels) },
+    { name:'docProps/app.xml', data:exUtf8(app) },
     { name:'xl/workbook.xml', data:exUtf8(wb) },
     { name:'xl/_rels/workbook.xml.rels', data:exUtf8(wbRels) },
     { name:'xl/styles.xml', data:exUtf8(styles) },
@@ -15654,9 +15687,11 @@ async function ieBulkRun(file){
       : 'Pick an Excel sheet (.xlsx)');
     return;
   }
-  var table;
+  var table, parts = null, own = false;
   try {
-    table = await xrTable(await file.arrayBuffer());
+    var buf = await file.arrayBuffer();
+    parts = await xrUnzip(buf);
+    table = await xrTable(buf);
   } catch(e){
     toast('That file could not be read — save it as .xlsx (Excel 2007 or later)');
     return;
@@ -15689,11 +15724,22 @@ async function ieBulkRun(file){
     return;
   }
 
+  /* a sheet made by hand keeps an example row in row 2 — only row 1 labels the
+     columns — so the assets start on row 3. A file this app exported says so in
+     docProps/app.xml and keeps its first asset in row 2, so that it round-trips. */
+  if(parts && parts['docProps/app.xml']){
+    try {
+      var au = await xrBytes(parts['docProps/app.xml']);
+      if(au && /M-Cube CMMS/.test(new TextDecoder('utf-8').decode(au))) own = true;
+    } catch(e){}
+  }
+  var top = own ? header + 1 : Math.max(header + 1, 2);
+
   var have = {};
   ASSETS.forEach(function(a){ have[String(a.no).toLowerCase()] = 1; });
   var added = 0, skipped = 0, dupes = 0, firstSkip = '';
 
-  for(var r = header + 1; r < table.length; r++){
+  for(var r = top; r < table.length; r++){
     var row = table[r], v = {};
     if(!row || !row.some(function(c){ return String(c || '').trim(); })) continue;
     for(var k in head){ if(head[k] === undefined) continue; v[k] = String(row[head[k]] == null ? '' : row[head[k]]).trim(); }
