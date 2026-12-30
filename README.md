@@ -368,7 +368,31 @@ The workbook is built in the browser — a stored zip around the six Spreadsheet
 (`tools/patches/29z-assets-export.js.txt`) — so there is no dependency and the CSP stays
 `script-src 'self'`. One sheet, `Assets`, frozen header row, autofilter, every asset
 detail in its own column (core columns always, the optional detail columns when any
-exported row has them). The two **Import** entries still only close the menu.
+exported row has them). ### Import → Add Asset In Bulk
+
+Picks an `.xlsx` / `.xlsm` (the picker takes nothing else; a `.csv` or the old `.xls`
+gets a toast saying why), reads the **first worksheet**, and adds one asset per row the
+same way the New Asset page does.
+
+- **Headers are matched by name**, so a file exported from this app imports straight
+  back: `Asset No`, `Asset Name`, `System Site`, `Asset Location`, `Asset Section`,
+  `Asset Group`, `Asset Type`, `Make`, `Model Number`, `Serial Number`,
+  `Acquired Date`, `Expiration / Renewal Date`, … (any New Asset field). Looser headers
+  such as `No` / `Name` / `Site` / `Section` / `Location` / `Group` work too.
+- **Required on every row:** Asset No, Asset Name, Section, Location, Group, Site. A row
+  missing any of them is skipped; a row whose Asset No already exists (in the list or
+  earlier in the same file) is skipped as well.
+- Site values may be names (`Sunway`, `Johnson Control`) or codes (`SUNWAY`, `JC`).
+  Dates may be Excel dates or `DD/MM/YYYY`.
+- New groups / locations / sections are added to Settings → Assets (the site is stored
+  there as its name, exactly as the New Asset page writes it).
+- One save at the end, then the page is redrawn so the new assets sit at the top of the
+  list, and a toast reports `N added · M already existed · K rows skipped`.
+
+The sheet is read in the browser: a zip reader plus the worksheet XML, with the
+browser's `DecompressionStream` for deflate — no dependency, CSP still `script-src 'self'`.
+Import is idempotent: running the same file twice adds nothing the second time.
+The **Replace Asset List** entry still only closes the menu.
 
 ## Notes on the original plugin
 

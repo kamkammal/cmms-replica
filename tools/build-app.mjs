@@ -223,6 +223,10 @@ replacePair('Assets export: route the export actions', '29a-ex-route');
 replacePair('Assets export: the sheet search boxes', '29b-ex-input');
 replacePair('Assets export: Export opens the sheet', '29c-ie-pick');
 js = js + patch('29z-assets-export.js.txt');
+
+/* ---- 30. Assets > List: Add Asset In Bulk (read the client's own .xlsx) ---- */
+replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', '30a-bulk-pick');
+js = js + patch('30z-assets-bulk-import.js.txt');
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */

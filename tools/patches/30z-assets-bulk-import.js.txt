@@ -1,0 +1,310 @@
+/* ============================================================
+   Assets > List: Import → Add Asset In Bulk
+
+   Picks an Excel sheet (.xlsx/.xlsm), reads the first worksheet, and adds one
+   asset per row, using the same shape the New Asset page writes. Headers are
+   matched by name, so a file exported from this app imports straight back:
+
+     Asset No · Asset Name · System Site · Asset Location · Asset Section ·
+     Asset Group · Asset Type · Make · Model Number · Serial Number ·
+     Acquired Date · Expiration / Renewal Date · … (any New Asset field)
+
+   A row is only added when all six required values are there — Asset No, Asset
+   Name, Section, Location, Group and Site. Rows missing any of them are
+   skipped, as are rows whose Asset No already exists (in the list or earlier
+   in the same file). When the whole file is done the page is redrawn so the
+   new assets are at the top of the list.
+
+   The spreadsheet is read here: a zip reader plus the worksheet XML, with the
+   browser's own DecompressionStream for deflate — still no dependency, still
+   script-src 'self'. ============================================================ */
+
+/* ---------------- the file picker ---------------- */
+function ieBulkPick(){
+  var inp = document.getElementById('ieBulkFile');
+  if(!inp){
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'ieBulkFile';
+    inp.accept = '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12';
+    inp.style.display = 'none';
+    inp.addEventListener('change', function(){
+      var f = inp.files && inp.files[0];
+      inp.value = '';
+      if(f) ieBulkRun(f);
+    });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+
+/* ---------------- reading the sheet ---------------- */
+async function xrUnzip(buffer){
+  var u8 = new Uint8Array(buffer), dv = new DataView(buffer), end = -1, i;
+  for(i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ end = i; break; }
+  }
+  if(end < 0) throw new Error('not a zip');
+  var count = dv.getUint16(end + 10, true), p = dv.getUint32(end + 16, true), out = {};
+  for(i = 0; i < count; i++){
+    if(dv.getUint32(p, true) !== 0x02014b50) break;
+    var method = dv.getUint16(p + 10, true);
+    var csize  = dv.getUint32(p + 20, true);
+    var nlen   = dv.getUint16(p + 28, true);
+    var elen   = dv.getUint16(p + 30, true);
+    var clen   = dv.getUint16(p + 32, true);
+    var lho    = dv.getUint32(p + 42, true);
+    var name   = new TextDecoder('utf-8').decode(u8.subarray(p + 46, p + 46 + nlen));
+    var lnlen  = dv.getUint16(lho + 26, true), lelen = dv.getUint16(lho + 28, true);
+    var start  = lho + 30 + lnlen + lelen;
+    out[name] = { method:method, data:u8.subarray(start, start + csize) };
+    p += 46 + nlen + elen + clen;
+  }
+  return out;
+}
+async function xrBytes(entry){
+  if(!entry) return null;
+  if(entry.method === 0) return entry.data;
+  if(typeof DecompressionStream === 'function'){
+    try {
+      var stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch(e){ /* fall through */ }
+  }
+  throw new Error('deflate unavailable');
+}
+async function xrXml(parts, name){
+  var entry = parts[name];
+  if(!entry) return null;
+  var u8 = await xrBytes(entry);
+  if(!u8) return null;
+  return new DOMParser().parseFromString(new TextDecoder('utf-8').decode(u8), 'application/xml');
+}
+async function xrFirstSheet(parts){
+  var wb = await xrXml(parts, 'xl/workbook.xml');
+  var path = 'xl/worksheets/sheet1.xml';
+  if(wb){
+    var sheet = wb.getElementsByTagName('sheet')[0];
+    var rels = await xrXml(parts, 'xl/_rels/workbook.xml.rels');
+    if(sheet && rels){
+      var rid = sheet.getAttribute('r:id') || sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      var all = rels.getElementsByTagName('Relationship'), i;
+      for(i = 0; i < all.length; i++){
+        if(all[i].getAttribute('Id') === rid){
+          var t = all[i].getAttribute('Target') || '';
+          path = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+          break;
+        }
+      }
+    }
+  }
+  return parts[path] ? path : 'xl/worksheets/sheet1.xml';
+}
+function xrText(el){
+  var out = '', ts = el.getElementsByTagName('t'), i;
+  for(i = 0; i < ts.length; i++) out += ts[i].textContent || '';
+  return out;
+}
+async function xrShared(parts){
+  var doc = await xrXml(parts, 'xl/sharedStrings.xml'), out = [];
+  if(!doc) return out;
+  var si = doc.getElementsByTagName('si'), i;
+  for(i = 0; i < si.length; i++) out.push(xrText(si[i]));
+  return out;
+}
+function xrColIndex(ref){
+  var s = String(ref || '').replace(/[^A-Z]/gi, '').toUpperCase(), n = 0, i;
+  for(i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+  return n - 1;
+}
+function xrCellText(c, shared){
+  var t = c.getAttribute('t') || '';
+  if(t === 'inlineStr'){
+    var is = c.getElementsByTagName('is')[0];
+    return is ? xrText(is) : '';
+  }
+  var v = c.getElementsByTagName('v')[0];
+  var raw = v ? (v.textContent || '') : '';
+  if(t === 's') return shared[Number(raw)] || '';
+  if(t === 'b') return raw === '1' ? 'TRUE' : 'FALSE';
+  return raw;
+}
+async function xrTable(buffer){
+  var parts = await xrUnzip(buffer);
+  var shared = await xrShared(parts);
+  var path = await xrFirstSheet(parts);
+  var doc = await xrXml(parts, path);
+  if(!doc) throw new Error('no worksheet');
+  var rows = doc.getElementsByTagName('row'), out = [], r, cells, row, i, j;
+  for(i = 0; i < rows.length; i++){
+    cells = rows[i].getElementsByTagName('c');
+    row = [];
+    for(j = 0; j < cells.length; j++){
+      var idx = xrColIndex(cells[j].getAttribute('r'));
+      if(idx < 0 || idx > 200) continue;
+      while(row.length < idx) row.push('');
+      row[idx] = String(xrCellText(cells[j], shared) || '').trim();
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+/* ---------------- header → New Asset field ---------------- */
+function ieNorm(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function ieFieldMap(){
+  var map = {}, add = function(key, labels){
+    labels.forEach(function(l){ var n = ieNorm(l); if(n) map[n] = key; });
+  };
+  add('no',      ['Asset No', 'Asset Number', 'Asset No.', 'No']);
+  add('name',    ['Asset Name', 'Name']);
+  add('site',    ['System Site', 'System Sites', 'Site', 'Sites', 'Site Name']);
+  add('loc',     ['Asset Location', 'Location']);
+  add('sec',     ['Asset Section', 'Section']);
+  add('grp',     ['Asset Group', 'Group']);
+  AN_META_KEYS.forEach(function(k){
+    var label = (typeof AN_META_LABEL !== 'undefined' && AN_META_LABEL[k]) || k;
+    add(k, [label, k]);
+  });
+  add('mfr', ['Make', 'Manufacturer', 'Manufacture']);
+  add('model', ['Model', 'Model Number']);
+  add('serial', ['Serial', 'Serial Number']);
+  add('atype', ['Type', 'Asset Type']);
+  return map;
+}
+var IE_REQ = [['no', 'Asset No'], ['name', 'Asset Name'], ['sec', 'Asset Section'],
+  ['loc', 'Asset Location'], ['grp', 'Asset Group'], ['site', 'System Site']];
+var IE_DATES = { acq:1, exp:1, expd:1, supplierSince:1 };
+
+/* an Excel date arrives as a serial number; a typed one as DD/MM/YYYY */
+function ieDate(v){
+  var s = String(v == null ? '' : v).trim();
+  if(!s) return '';
+  var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if(m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var n = Number(s);
+  if(isFinite(n) && n > 20000 && n < 90000){
+    var d = new Date(Math.round((n - 25569) * 86400000));
+    return d.toISOString().slice(0, 10);
+  }
+  return s;
+}
+function ieSiteCode(v){
+  var s = String(v || '').trim();
+  if(!s) return '';
+  var code = '';
+  try { code = anSiteCode(s) || ''; } catch(e){}
+  if(!code) code = exSiteCodeFor(s);
+  return code || s.toUpperCase();
+}
+
+/* ---------------- writing the assets ---------------- */
+function ieCommitSettings(site, loc, sec, grp){
+  if(typeof AS_ROWS === 'undefined' || !AS_ROWS) return;
+  if(grp && !AS_ROWS.group.some(function(r){ return r.n.toLowerCase() === grp.toLowerCase(); }))
+    AS_ROWS.group.push({ id:'as' + (++AS_SEQ), n:grp, r:'' });
+  if(loc){
+    var row = AS_ROWS.location.filter(function(r){
+      return r.site === site && String(r.n).toLowerCase() === loc.toLowerCase();
+    })[0];
+    if(!row){
+      row = { id:'as' + (++AS_SEQ), n:loc, site:site, secs:[], r:'' };
+      AS_ROWS.location.push(row);
+    }
+    if(sec && !(row.secs || []).some(function(x){ return String(x).toLowerCase() === sec.toLowerCase(); }))
+      row.secs.push(sec);
+  }
+}
+function ieAddAsset(v){
+  var meta = {};
+  AN_META_KEYS.forEach(function(k){ meta[k] = String(v[k] == null ? '' : v[k]).trim(); });
+  var rec = {
+    no:v.no, name:v.name, site:v.site, loc:v.loc, sec:v.sec, group:v.grp,
+    type: meta.atype || 'Contractual', status:'Active',
+    make: meta.mfr || '—', model: meta.model || '—', serial: meta.serial || '—',
+    fn:'—', fc:'', tpl:'', acq: meta.acq || alToday()
+  };
+  anMetaSave(rec.no, meta);
+  /* Settings > Assets stores the site the way the New Asset page writes it — the
+     name, not the list row's code — so an import never adds a second row for a
+     location that is already there under "Johnson Control" instead of "JC" */
+  ieCommitSettings(alSiteName(rec.site), rec.loc, rec.sec, rec.group);
+  ASSETS.unshift(rec);
+  ASSET_ROWS.unshift({
+    no:rec.no, name:rec.name, sec:rec.sec, loc:rec.loc, site:rec.site, grp:rec.group,
+    upd:alToday(), updAt:alNow().at, st:'ACTIVE', badge:'', pm:0, cm:0, real:true
+  });
+  ASSET_LOGS[rec.no] = [];
+  alogAdd(rec.no, 'Add the new Asset Name: ' + rec.name + '. Asset No: ' + rec.no);
+}
+
+/* ---------------- the run ---------------- */
+async function ieBulkRun(file){
+  var name = String(file.name || '');
+  if(!/\.(xlsx|xlsm)$/i.test(name)){
+    toast(/\.xls$/i.test(name)
+      ? 'That is the old .xls format — open it in Excel and save as .xlsx'
+      : 'Pick an Excel sheet (.xlsx)');
+    return;
+  }
+  var table;
+  try {
+    table = await xrTable(await file.arrayBuffer());
+  } catch(e){
+    toast('That file could not be read — save it as .xlsx (Excel 2007 or later)');
+    return;
+  }
+  if(!table.length){ toast('That sheet is empty'); return; }
+
+  /* the header row is the first row that names an Asset No or Asset Name */
+  var fieldOf = ieFieldMap(), header = null, head = {}, h, j;
+  for(h = 0; h < Math.min(table.length, 12); h++){
+    var probe = {}, hits = 0;
+    for(j = 0; j < table[h].length; j++){
+      var key = fieldOf[ieNorm(table[h][j])];
+      if(key && probe[key] === undefined){ probe[key] = j; hits++; }
+    }
+    if(probe.no !== undefined || probe.name !== undefined){ header = h; head = probe; break; }
+  }
+  if(!header && header !== 0){
+    toast('No Asset No / Asset Name column found in that sheet');
+    return;
+  }
+
+  var have = {};
+  ASSETS.forEach(function(a){ have[String(a.no).toLowerCase()] = 1; });
+  var added = 0, skipped = 0, dupes = 0, firstSkip = '';
+
+  for(var r = header + 1; r < table.length; r++){
+    var row = table[r], v = {};
+    if(!row || !row.some(function(c){ return String(c || '').trim(); })) continue;
+    for(var k in head){ if(head[k] === undefined) continue; v[k] = String(row[head[k]] == null ? '' : row[head[k]]).trim(); }
+    IE_DATES && Object.keys(IE_DATES).forEach(function(dk){ if(v[dk] !== undefined) v[dk] = ieDate(v[dk]); });
+    v.site = ieSiteCode(v.site);
+
+    var missing = null;
+    IE_REQ.forEach(function(req){
+      if(!missing && !String(v[req[0]] || '').trim()) missing = req[1];
+    });
+    if(missing){ skipped++; if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + missing + ' is blank'; continue; }
+    if(have[v.no.toLowerCase()]){ dupes++; continue; }
+
+    ieAddAsset(v);
+    have[v.no.toLowerCase()] = 1;
+    added++;
+  }
+
+  /* one save, then a redraw so the new assets are at the top of the list */
+  try { if(typeof storeSave === 'function') storeSave(); } catch(e){}
+  try {
+    if(typeof ALV !== 'undefined'){ ALV.page = 1; }
+    if(typeof renderKeepScroll === 'function') renderKeepScroll(); else render();
+  } catch(e){}
+
+  var msg = added + ' asset(s) added';
+  if(dupes) msg += ' · ' + dupes + ' already existed';
+  if(skipped) msg += ' · ' + skipped + ' row(s) skipped';
+  if(!added && !dupes && !skipped) msg = 'No row in that sheet could be read';
+  toast(msg + (firstSkip ? ' (' + firstSkip + ')' : ''));
+}
