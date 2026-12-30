@@ -1,0 +1,1 @@
+const d=s?dueLabel(s.next):null;return `<tr data-href="#/asset/${a.no}">

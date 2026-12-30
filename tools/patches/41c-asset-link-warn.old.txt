@@ -1,0 +1,1 @@
+<a class="list-item" href="#/asset/${no}"><span class="li-ic tint-warn">

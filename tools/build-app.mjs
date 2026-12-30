@@ -228,6 +228,14 @@ replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', 
 js = js + patch('30z-assets-bulk-import.js.txt');
 js = js + patch('35z-assets-replace.js.txt');
 
+/* ---- 41. every asset link carries the number percent-encoded, so a number or a name
+        with a bracket, a space or a slash still opens the right asset ---- */
+replacePair('Asset links: dashboard search result', '41a-asset-link-search');
+replacePair('Asset links: work order detail dash', '41b-asset-link-dash');
+replacePair('Asset links: PM warning line', '41c-asset-link-warn');
+replacePair('Asset links: due-soon row', '41d-asset-row-due');
+replacePair('Asset links: assets overview row', '41e-asset-row-overview');
+
 /* ---- 31. an asset number in the address bar is percent-encoded ---- */
 replacePair('Assets: decode the asset number in the route (detail, edit, logs, schedule)', '31b-asset-route');
 replacePair('Assets: the Detail crumb does not encode an encoded number twice', '31c-crumb');

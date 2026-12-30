@@ -1,0 +1,1 @@
+<tbody>${ASSETS.map(a=>{const s=SCHEDULES.find(x=>x.asset===a.no);return `<tr data-href="#/asset/${a.no}">

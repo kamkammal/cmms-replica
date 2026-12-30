@@ -178,7 +178,7 @@ function exFormHtml(){
     + '<div class="full"><label class="gs-lab">Status :</label>' + exStatusHtml() + '</div>'
     + '</div>'
     + '<div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to export every asset</div>'
-    + '<div style="margin-top:16px"><button type="button" class="btn btn-primary"'
+    + '<div class="ex-actions" style="margin-top:16px"><button type="button" class="btn btn-primary"'
     + ' style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="ex-go">Export</button></div>';
 }
 /* the dialog sits in the middle of the screen rather than sliding in from the side */
@@ -207,6 +207,22 @@ function exRepaint(k){
   var f = document.querySelector('[data-exf="' + k + '"]');
   if(!f) return;
   f.outerHTML = (k === 'st') ? exStatusHtml() : exFieldHtml(k);
+  if(EXV.open === k) exFit(k);
+}
+/* The picker list is drawn under its field. Settings can hold dozens of locations and
+   sections — with 35 of them the list reached down over the Export button, so the click
+   landed on a location and the button was never pressed. The list is now cut to the room
+   between its field and the button (it scrolls inside), and the button row sits above the
+   list besides, so it can always be clicked. */
+function exFit(k){
+  var f = document.querySelector('[data-exf="' + k + '"]');
+  if(!f) return;
+  var pop = f.querySelector('.ex-pop'), go = document.querySelector('#exModal [data-act="ex-go"]');
+  if(!pop || !go) return;
+  pop.style.maxHeight = '';
+  var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
+  var room = Math.floor(gb.top - 10 - pb.top);
+  if(room > 0 && pop.scrollHeight > room) pop.style.maxHeight = room + 'px';
 }
 function exRepaintAll(){ ['site', 'loc', 'sec'].forEach(exRepaint); }
 function exSearch(k, v){

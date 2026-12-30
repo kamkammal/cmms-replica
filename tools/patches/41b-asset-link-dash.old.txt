@@ -1,0 +1,1 @@
+      <dt>Asset</dt><dd><a class="link" href="#/asset/${a.no}">

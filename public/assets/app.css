@@ -2489,3 +2489,11 @@ html, body {
 .ier-warn{font-size:13px;line-height:1.6;color:var(--ink);margin:0 0 10px}
 .ier-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:0}
 .ier-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+
+/* An open picker list (Settings can hold dozens of locations and sections) used to
+   reach down over the Export button: the click landed on a location instead. The list is
+   cut to the room between its field and the button (exFit() sets the height, the list
+   scrolls inside), and the button row is painted above the list as a safety net. */
+.ex-pop-in { display: flex; flex-direction: column; max-height: 100%; }
+.ex-list { flex: 0 1 auto; min-height: 0; max-height: min(208px, 26vh); }
+.ex-actions { position: relative; z-index: 90; background: #fff; }

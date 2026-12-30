@@ -403,11 +403,15 @@ The sheet is read in the browser: a zip reader plus the worksheet XML, with the
 browser's `DecompressionStream` for deflate — no dependency, CSP still `script-src 'self'`.
 Import is idempotent: running the same file twice adds nothing the second time.
 
+An open picker list is cut to the room between its field and the **Export** button (it
+scrolls inside); with a long list of locations from Settings it used to reach down over the
+button, so the click landed on a location and the export never ran.
+
 ### Import → Replace Asset List
 
-Same file picker, same reading rules (row 3, column B, the six mandatory values, no quotes
-or brackets) — but the list is **rebuilt from the sheet** instead of added to, and nothing
-happens until the client says so:
+Same file picker, same reading rules (row 3, column B, the six mandatory values, no straight
+quote) — but the list is **rebuilt from the sheet** instead of added to, and nothing happens
+until the client says so:
 
 1. Choosing a file opens a confirmation in the middle of the screen: the file name, what a
    replace does, and the warning that work orders, PM schedules and logs mentioning a
@@ -453,21 +457,23 @@ the export and the duplicate check always talk about the same assets.
 
 ### One asset, one number, one name
 
-Both fields are unique in the register, and neither may contain a quote or a bracket
-(`"` `'` `(` `)` `[` `]` `{` `}`) — those characters travel in the address bar and in every
-export, and one row named `"SU-A-01" (Must be unique)` was enough to make an asset that
-could not be opened or deleted.
+Both fields are unique in the register. **Brackets are allowed** — `(` `)` `[` `]` `{` `}`
+are kept exactly as typed, because real numbers and names carry them (`AN-AHU-01 (LEFT)`,
+`CHWP[2]`, `PUMP {A}`) in the sheet, in the list, in the search, in the address bar and in
+the export. A **straight quote** (`"` `'`) is still refused: it is the one character that
+breaks the address bar segment an asset number travels in.
 
 - **New Asset → Add** checks before anything is written: a duplicate Asset No, a duplicate
-  Asset Name or a forbidden character **marks the field it belongs to** (red field, the
-  reason underneath — `Already used by SUNWAY-AHU-999`, `Remove the quote or bracket: (`)
-  and the page stays put with the note at the bottom. Nothing is added.
+  Asset Name or a straight quote **marks the field it belongs to** (red field, the reason
+  underneath — `Already used by SUNWAY-AHU-999`, `Remove the quote: "`) and the page stays
+  put with the note at the bottom. Nothing is added.
 - **Edit Asset → Update** runs the same check, ignoring the asset itself, so re-saving an
   asset under its own number and name still works.
 - **Import → Add Asset In Bulk** never argues with the file: a row whose Asset No **or**
   Asset Name already exists (in the list, or earlier in the same file) is ignored and
-  counted as `already existed`; a row carrying a quote or bracket is skipped and the toast
-  names the row and the character. Only the clean rows are written.
+  counted as `already existed`; a row carrying a straight quote is skipped and the toast
+  names the row and the character. Brackets are read exactly as the sheet has them. Only
+  the clean rows are written.
 
 Names and numbers already in the register are untouched — an old row with quotes can still
 be opened and deleted (see below).
@@ -481,7 +487,19 @@ looked for a number that does not exist — so the confirm dialog appeared, the 
 deleted, and the row stayed. Now every asset route (`detail`, `edit`, `logs`, `schedule`,
 `maintenance`) and the Detail crumb decode the segment exactly once, and Delete matches
 the register loosely (trimmed, case-insensitive) and saves, so the row really goes.
-Plain numbers such as `SUNWAY-AHU-999` behave exactly as before.
+Every asset link (dashboard search results, work-order and PM lines, the due-soon and
+overview rows) also writes the number percent-encoded, so a number with a bracket, a space
+or a slash opens the right asset. Plain numbers such as `SUNWAY-AHU-999` behave exactly as
+before.
+
+### Brackets in an Asset No or Asset Name (update 41)
+
+An earlier pass refused `(` `)` `[` `]` `{` `}` outright, because one imported header row
+named `"SU-A-01" (Must be unique)` had made an asset that could not be opened or deleted.
+That was the **quote** and the double-encoding talking, not the brackets: the reader,
+the register, the list, the search, the edit form, the address bar and the export all carry
+brackets unchanged now. Only a straight quote is refused, and only in the two fields that
+travel in a URL segment (Asset No, Asset Name).
 
 ## Notes on the original plugin
 

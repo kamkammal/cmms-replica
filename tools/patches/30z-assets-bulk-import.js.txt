@@ -250,7 +250,7 @@ function ieAddAsset(v){
 
 /* ---------------- reading the sheet (shared by both Import entries) ---------------- */
 /* returns { err } or { rows, skipped, firstSkip, dupes } — every row that came back
-   carries the six mandatory values, no quotes or brackets, and a number and a name
+   carries the six mandatory values, no straight quote, and a number and a name
    that no earlier row in the same sheet already used. */
 async function ieParseFile(file){
   var name = String(file.name || '');
@@ -317,13 +317,13 @@ async function ieParseFile(file){
     });
     if(missing){ skipped++; if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + missing + ' is blank'; continue; }
 
-    /* quotes and brackets are refused here too: an asset named with them could not be
-       opened or deleted from the address bar */
+    /* a straight quote is refused here too (it breaks the address bar); brackets are
+       read exactly as the sheet has them — AN-AHU-01 (LEFT), CHWP[2], PUMP {A} */
     var badNo = anBadChar(v.no), badName = anBadChar(v.name);
     if(badNo || badName){
       skipped++;
       if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + (badNo ? 'Asset No' : 'Asset Name')
-        + ' has a quote or bracket (' + (badNo || badName) + ')';
+        + ' has a quote (' + (badNo || badName) + ')';
       continue;
     }
 

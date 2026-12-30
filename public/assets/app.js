@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 105
+   Patches applied: 110
    · cloud layer
    · server auth
    · sign-in note
@@ -77,6 +77,11 @@
    · Assets export: the sheet search boxes
    · Assets export: Export opens the sheet
    · Assets bulk import: Import -> Add Asset In Bulk opens the picker
+   · Asset links: dashboard search result
+   · Asset links: work order detail dash
+   · Asset links: PM warning line
+   · Asset links: due-soon row
+   · Asset links: assets overview row
    · Assets: decode the asset number in the route (detail, edit, logs, schedule)
    · Assets: the Detail crumb does not encode an encoded number twice
    · Assets: Delete matches the register loosely and saves
@@ -1000,7 +1005,7 @@ function forecastCard(){
       <div class="right"><a class="link" href="#/preventive/forecast">Schedule ${icon('arrow','i')}</a></div></div>
     <div class="card-b flush">
       ${due.map(s=>{const a=assetOf(s.asset);const d=dueLabel(s.next);return `
-        <a class="list-item" href="#/asset/${a.no}">
+        <a class="list-item" href="#/asset/${encodeURIComponent(a.no)}">
           <span class="li-ic ${d.cls==='p-bad'?'tint-bad':'tint-info'}">${icon('cal')}</span>
           <span class="li-main"><b>${esc(a.name)}</b><span>${esc(siteOf(a.site).name)} · ${esc(s.task)} · ${esc(s.assign||'unassigned')}</span></span>
           <span class="pill ${d.cls}">${d.txt}</span></a>`;}).join('')}
@@ -1194,7 +1199,7 @@ function woDetail(no){
       <dt>System Site</dt><dd>${esc(siteOf(w.site).name)}</dd>
       <dt>Location</dt><dd>${esc(a.loc)}</dd>
       <dt>Section</dt><dd>${esc(a.sec)}</dd>
-      <dt>Asset</dt><dd><a class="link" href="#/asset/${a.no}">${esc(a.no)}</a> · ${esc(a.name)}</dd>
+      <dt>Asset</dt><dd><a class="link" href="#/asset/${encodeURIComponent(a.no)}">${esc(a.no)}</a> · ${esc(a.name)}</dd>
       <dt>Category</dt><dd>${esc(w.cat||'—')}</dd>
       <dt>${w.type==='CM'?'Breakdown date':w.type==='PM'?'Plan date':'Target complete'}</dt><dd>${fmtDate(w.plan||w.breakdown||w.targetEnd||'')}</dd>
       ${w.sla?`<dt>SLA</dt><dd>${esc(w.sla)}</dd>`:''}
@@ -5764,7 +5769,7 @@ function correctiveOverview(){
             <span class="li-main"><b>${ST[s].l}</b></span><b style="font-size:12.5px">${n}</b></div>`).join('')}</div></div>
         <div class="card"><div class="card-h"><h3>Repeat offenders</h3><div class="right"><span class="sub">Last 90 d</span></div></div>
           <div class="card-b flush">${[['SUNWAY-CHWP-007','Chilled Water Pump 7',3],['KLCC-FP-004','Fire Pump 4',2],['KLCC-AHU-021','AHU Level 21',2]].map(([no,n,c])=>`
-            <a class="list-item" href="#/asset/${no}"><span class="li-ic tint-warn">${icon('wrench')}</span>
+            <a class="list-item" href="#/asset/${encodeURIComponent(no)}"><span class="li-ic tint-warn">${icon('wrench')}</span>
               <span class="li-main"><b>${n}</b><span class="mono">${no}</span></span><span class="pill p-warn">${c} CM</span></a>`).join('')}</div></div>
         <div class="card"><div class="card-h"><h3>How CM runs</h3></div>
           <div class="card-b" style="font-size:12.5px;color:var(--ink-2);line-height:1.65">
@@ -7609,7 +7614,7 @@ function assetsOverview(){
   const active = ASSETS.filter(a=>a.status==='Active').length;
   const contract = ASSETS.filter(a=>a.type==='Contractual').length;
   const due = SCHEDULES.filter(s=>daysFrom(s.next)<=7).length;
-  const rows = ASSETS.slice(0,7).map(a=>{const s=SCHEDULES.find(x=>x.asset===a.no);const d=s?dueLabel(s.next):null;return `<tr data-href="#/asset/${a.no}">
+  const rows = ASSETS.slice(0,7).map(a=>{const s=SCHEDULES.find(x=>x.asset===a.no);const d=s?dueLabel(s.next):null;return `<tr data-href="#/asset/${encodeURIComponent(a.no)}">
     <td class="mono" style="font-weight:650">${esc(a.no)}</td>
     <td><span class="t-title">${esc(a.name)}</span><span class="t-sub">${esc(a.group)} · ${esc(a.make)} ${esc(a.model)}</span></td>
     <td><span class="t-sub" style="margin:0">${esc(siteOf(a.site).name)}</span><span class="t-sub">${esc(a.loc)} / ${esc(a.sec)}</span></td>
@@ -8486,10 +8491,11 @@ function refreshAnGate(){
   }
 }
 /* ---------------- what an asset may be called, and whether it is already here ---------------- */
-/* Asset No. and Asset Name travel in the address bar and in every export, so a quote or
-   a bracket is refused: one row named  "SU-A-01" (Must be unique)  was enough to make an
-   asset that could not be opened or deleted. */
-const AN_BAD = /["'()\[\]{}]/;
+/* Brackets are allowed — real numbers and names carry them: AN-AHU-01 (LEFT),
+   CHWP[2], PUMP {A}. Only a straight quote is refused: the address bar and every list
+   link carry the number as a URL segment, and a quote in it is what once produced an
+   asset that could not be opened or deleted. Brackets need no escape in a fragment. */
+const AN_BAD = /["']/;
 function anBadChar(v){ const m = String(v == null ? '' : v).match(AN_BAD); return m ? m[0] : ''; }
 function anKey(v){ return String(v == null ? '' : v).trim().toLowerCase(); }
 /* the register, plus the real rows of the list — a sample row is not an asset */
@@ -8533,13 +8539,13 @@ function anClearMarks(){
 function anCheckAsset(no, name, ignoreNo){
   anClearMarks();
   const badNo = anBadChar(no), badName = anBadChar(name), dup = anDuplicates(no, name, ignoreNo);
-  if(badNo)   anMarkField('no',   'Remove the quote or bracket: ' + badNo);
-  if(badName) anMarkField('name', 'Remove the quote or bracket: ' + badName);
+  if(badNo)   anMarkField('no',   'Remove the quote: ' + badNo);
+  if(badName) anMarkField('name', 'Remove the quote: ' + badName);
   if(dup.no)   anMarkField('no',   'Already used by ' + dup.no);
   if(dup.name) anMarkField('name', 'Already used by ' + dup.name);
   const parts = [];
-  if(badNo)   parts.push('Asset No. cannot contain quotes or brackets (' + badNo + ')');
-  if(badName) parts.push('Asset Name cannot contain quotes or brackets (' + badName + ')');
+  if(badNo)   parts.push('Asset No. cannot contain a quote (' + badNo + ')');
+  if(badName) parts.push('Asset Name cannot contain a quote (' + badName + ')');
   if(dup.no)   parts.push('Asset No. is already used by ' + dup.no);
   if(dup.name) parts.push('Asset Name is already used by ' + dup.name);
   return parts.join(' · ');
@@ -8643,7 +8649,7 @@ function assetsReport(){
 }
 function assetsSummaryTable(){
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Asset No.</th><th>Name</th><th>Site</th><th>Group</th><th>Type</th><th>Status</th><th>Frequency</th><th>Next PM</th></tr></thead>
-    <tbody>${ASSETS.map(a=>{const s=SCHEDULES.find(x=>x.asset===a.no);return `<tr data-href="#/asset/${a.no}">
+    <tbody>${ASSETS.map(a=>{const s=SCHEDULES.find(x=>x.asset===a.no);return `<tr data-href="#/asset/${encodeURIComponent(a.no)}">
       <td class="mono" style="font-weight:650">${esc(a.no)}</td><td>${esc(a.name)}</td><td>${esc(siteOf(a.site).name)}</td>
       <td class="muted">${esc(a.group)}</td><td class="muted">${esc(a.type)}</td><td>${assetStatusPill(a.status)}</td>
       <td class="muted">${s?esc(s.freq):'—'}</td><td class="muted">${s?fmtDate(s.next):'—'}</td></tr>`;}).join('')}</tbody></table></div>`;
@@ -15089,7 +15095,7 @@ function exFormHtml(){
     + '<div class="full"><label class="gs-lab">Status :</label>' + exStatusHtml() + '</div>'
     + '</div>'
     + '<div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to export every asset</div>'
-    + '<div style="margin-top:16px"><button type="button" class="btn btn-primary"'
+    + '<div class="ex-actions" style="margin-top:16px"><button type="button" class="btn btn-primary"'
     + ' style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="ex-go">Export</button></div>';
 }
 /* the dialog sits in the middle of the screen rather than sliding in from the side */
@@ -15118,6 +15124,22 @@ function exRepaint(k){
   var f = document.querySelector('[data-exf="' + k + '"]');
   if(!f) return;
   f.outerHTML = (k === 'st') ? exStatusHtml() : exFieldHtml(k);
+  if(EXV.open === k) exFit(k);
+}
+/* The picker list is drawn under its field. Settings can hold dozens of locations and
+   sections — with 35 of them the list reached down over the Export button, so the click
+   landed on a location and the button was never pressed. The list is now cut to the room
+   between its field and the button (it scrolls inside), and the button row sits above the
+   list besides, so it can always be clicked. */
+function exFit(k){
+  var f = document.querySelector('[data-exf="' + k + '"]');
+  if(!f) return;
+  var pop = f.querySelector('.ex-pop'), go = document.querySelector('#exModal [data-act="ex-go"]');
+  if(!pop || !go) return;
+  pop.style.maxHeight = '';
+  var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
+  var room = Math.floor(gb.top - 10 - pb.top);
+  if(room > 0 && pop.scrollHeight > room) pop.style.maxHeight = room + 'px';
 }
 function exRepaintAll(){ ['site', 'loc', 'sec'].forEach(exRepaint); }
 function exSearch(k, v){
@@ -15670,7 +15692,7 @@ function ieAddAsset(v){
 
 /* ---------------- reading the sheet (shared by both Import entries) ---------------- */
 /* returns { err } or { rows, skipped, firstSkip, dupes } — every row that came back
-   carries the six mandatory values, no quotes or brackets, and a number and a name
+   carries the six mandatory values, no straight quote, and a number and a name
    that no earlier row in the same sheet already used. */
 async function ieParseFile(file){
   var name = String(file.name || '');
@@ -15737,13 +15759,13 @@ async function ieParseFile(file){
     });
     if(missing){ skipped++; if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + missing + ' is blank'; continue; }
 
-    /* quotes and brackets are refused here too: an asset named with them could not be
-       opened or deleted from the address bar */
+    /* a straight quote is refused here too (it breaks the address bar); brackets are
+       read exactly as the sheet has them — AN-AHU-01 (LEFT), CHWP[2], PUMP {A} */
     var badNo = anBadChar(v.no), badName = anBadChar(v.name);
     if(badNo || badName){
       skipped++;
       if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + (badNo ? 'Asset No' : 'Asset Name')
-        + ' has a quote or bracket (' + (badNo || badName) + ')';
+        + ' has a quote (' + (badNo || badName) + ')';
       continue;
     }
 
@@ -15871,7 +15893,7 @@ async function ieReplaceRun(file){
    orders, PM schedules and logs that name it.
 
    After confirming, the sheet is read exactly like the bulk import (row 3, column B,
-   the six mandatory values, no quotes or brackets). Then:
+   the six mandatory values, no straight quote). Then:
 
      · an Asset No that is already in the list  → that asset takes the sheet's values
      · an Asset No that is not in the list       → a new asset is created

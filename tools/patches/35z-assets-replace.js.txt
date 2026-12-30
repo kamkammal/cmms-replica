@@ -7,7 +7,7 @@
    orders, PM schedules and logs that name it.
 
    After confirming, the sheet is read exactly like the bulk import (row 3, column B,
-   the six mandatory values, no quotes or brackets). Then:
+   the six mandatory values, no straight quote). Then:
 
      · an Asset No that is already in the list  → that asset takes the sheet's values
      · an Asset No that is not in the list       → a new asset is created
