@@ -153,15 +153,24 @@ async function xrTable(buffer){
 /* ---------------- header → New Asset field ---------------- */
 function ieNorm(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function ieFieldMap(){
-  var map = {}, add = function(key, labels){
-    labels.forEach(function(l){ var n = ieNorm(l); if(n) map[n] = key; });
+  var map = {};
+  /* the client's sheet carries a plain running number in column A, so the exact
+     labels score 2 and the loose ones 1 — "Asset No" always wins over "No" */
+  var add = function(key, labels, w){
+    labels.forEach(function(l){ var n = ieNorm(l); if(n) map[n] = { k:key, w:w || 2 }; });
   };
-  add('no',      ['Asset No', 'Asset Number', 'Asset No.', 'No']);
-  add('name',    ['Asset Name', 'Name']);
-  add('site',    ['System Site', 'System Sites', 'Site', 'Sites', 'Site Name']);
-  add('loc',     ['Asset Location', 'Location']);
-  add('sec',     ['Asset Section', 'Section']);
-  add('grp',     ['Asset Group', 'Group']);
+  add('no',      ['Asset No', 'Asset Number', 'Asset No.', 'Asset Number.']);
+  add('no',      ['No', 'No.', 'S/No', 'S.No', 'SNo', 'Bil'], 1);
+  add('name',    ['Asset Name', 'Asset Description']);
+  add('name',    ['Name'], 1);
+  add('site',    ['System Site', 'System Sites', 'Site Name']);
+  add('site',    ['Site', 'Sites'], 1);
+  add('loc',     ['Asset Location']);
+  add('loc',     ['Location'], 1);
+  add('sec',     ['Asset Section']);
+  add('sec',     ['Section'], 1);
+  add('grp',     ['Asset Group']);
+  add('grp',     ['Group'], 1);
   AN_META_KEYS.forEach(function(k){
     var label = (typeof AN_META_LABEL !== 'undefined' && AN_META_LABEL[k]) || k;
     add(k, [label, k]);
@@ -259,14 +268,25 @@ async function ieBulkRun(file){
 
   /* the header row is the first row that names an Asset No or Asset Name */
   var fieldOf = ieFieldMap(), header = null, head = {}, h, j;
-  for(h = 0; h < Math.min(table.length, 12); h++){
-    var probe = {}, hits = 0;
-    for(j = 0; j < table[h].length; j++){
-      var key = fieldOf[ieNorm(table[h][j])];
-      if(key && probe[key] === undefined){ probe[key] = j; hits++; }
+  /* the data starts in column B — column A is the client's running number — so the
+     header is looked for from the second column first. A sheet that keeps its Asset
+     No in column A (a file exported from this app) falls back to the first column. */
+  var iePickHead = function(startCol, needNo){
+    for(h = 0; h < Math.min(table.length, 12); h++){
+      var probe = {}, score = {};
+      for(j = startCol; j < table[h].length; j++){
+        var m = fieldOf[ieNorm(table[h][j])];
+        if(!m) continue;
+        if(score[m.k] !== undefined && score[m.k] >= m.w) continue;
+        probe[m.k] = j; score[m.k] = m.w;
+      }
+      if(probe.no !== undefined || (!needNo && probe.name !== undefined))
+        return { h:h, probe:probe };
     }
-    if(probe.no !== undefined || probe.name !== undefined){ header = h; head = probe; break; }
-  }
+    return null;
+  };
+  var hit = iePickHead(1, true) || iePickHead(0, false);
+  if(hit){ header = hit.h; head = hit.probe; }
   if(!header && header !== 0){
     toast('No Asset No / Asset Name column found in that sheet');
     return;

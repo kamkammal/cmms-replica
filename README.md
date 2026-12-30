@@ -374,11 +374,17 @@ Picks an `.xlsx` / `.xlsm` (the picker takes nothing else; a `.csv` or the old `
 gets a toast saying why), reads the **first worksheet**, and adds one asset per row the
 same way the New Asset page does.
 
+- **Reading starts in column B.** Client sheets number their rows in column A
+  (`No.`, 1, 2, 3 …); that column is ignored, so Asset No is always taken from the
+  real `Asset No` column. A sheet that genuinely keeps Asset No in column A — a file
+  exported from this app — is picked up by the fallback.
 - **Headers are matched by name**, so a file exported from this app imports straight
   back: `Asset No`, `Asset Name`, `System Site`, `Asset Location`, `Asset Section`,
   `Asset Group`, `Asset Type`, `Make`, `Model Number`, `Serial Number`,
   `Acquired Date`, `Expiration / Renewal Date`, … (any New Asset field). Looser headers
-  such as `No` / `Name` / `Site` / `Section` / `Location` / `Group` work too.
+  such as `Name` / `Site` / `Section` / `Location` / `Group` work too, and a title row
+  above the header row is skipped. Where two columns could claim the same field, the
+  exact label wins (`Asset No` beats `No`).
 - **Required on every row:** Asset No, Asset Name, Section, Location, Group, Site. A row
   missing any of them is skipped; a row whose Asset No already exists (in the list or
   earlier in the same file) is skipped as well.
