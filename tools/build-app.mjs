@@ -238,6 +238,12 @@ replaceOnce('decodeSeg helper', "let lastRoute = {mod:'dashboard', sec:'overview
 replacePair('New Asset: quotes/brackets refused, a duplicate marks the field it matches', '32a-an-checks');
 replacePair('New Asset: Add checks both fields before writing', '32b-an-add');
 replacePair('Edit Asset: Update checks both fields, ignoring the asset itself', '32c-an-update');
+
+/* ---- 33. the list must show every asset in the register ---- */
+replacePair('Assets list: the demo rows are only trimmed on a demo workspace', '33b-trim-guard');
+replacePair('Assets list: a row is put back for every asset missing from the list', '33c-heal-rows');
+replacePair('Assets list: healing runs on boot, right after the trim', '33d-boot-heal');
+replacePair('Assets list: remember which numbers shipped as the seed', '33a-seed-nos');
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */

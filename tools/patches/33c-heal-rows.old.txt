@@ -1,0 +1,5 @@
+  const kept = alKeepOnePerSite(ASSET_ROWS.slice());
+  ASSET_ROWS.length = 0;
+  kept.forEach(r=>ASSET_ROWS.push(r));
+  return before - kept.length;
+}

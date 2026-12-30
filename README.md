@@ -404,6 +404,28 @@ browser's `DecompressionStream` for deflate — no dependency, CSP still `script
 Import is idempotent: running the same file twice adds nothing the second time.
 The **Replace Asset List** entry still only closes the menu.
 
+### Assets that vanished from the list (fixed)
+
+The plugin ships a demo register of 12,587 invented rows and, at the end of boot, calls
+`alTrimRowsOnce()` — "the demo list keeps a single asset per system site" — which cut the
+list down to five rows. On the demo that is a tidy screenshot; on a real workspace it was
+data loss in the UI: past 40 rows every reload dropped the client's assets out of the list
+while they stayed in the register. The list looked empty, and adding the asset again was
+refused with `already exists`, because the register still had it.
+
+Two changes:
+
+- **The trim only runs on a demo workspace.** The numbers that ship as the seed are kept in
+  `AL_SEED_NOS`; as soon as the register holds any other number, `alTrimRowsOnce()` does
+  nothing.
+- **`alHealRows()` runs after it on every boot** and puts a row back for every asset in the
+  register that is missing from the list (keeping the register's order, status and acquired
+  date). A workspace that was already damaged repairs itself on the next page load — no
+  delete-and-re-add, no data entered twice.
+
+The invariant to trust: **every asset in the register has a row in the list**, so the list,
+the export and the duplicate check always talk about the same assets.
+
 ### One asset, one number, one name
 
 Both fields are unique in the register, and neither may contain a quote or a bracket

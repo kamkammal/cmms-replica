@@ -1,0 +1,2 @@
+    try{ alTrimRowsOnce(); }catch(err){}      /* one asset per system site */
+    try{ alHealRows(); }catch(err){}          /* … and every asset of theirs has a row */

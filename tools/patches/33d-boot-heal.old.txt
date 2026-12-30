@@ -1,0 +1,1 @@
+    try{ alTrimRowsOnce(); }catch(err){}      /* one asset per system site */

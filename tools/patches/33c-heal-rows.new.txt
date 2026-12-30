@@ -1,0 +1,25 @@
+  const kept = alKeepOnePerSite(ASSET_ROWS.slice());
+  ASSET_ROWS.length = 0;
+  kept.forEach(r=>ASSET_ROWS.push(r));
+  return before - kept.length;
+}
+/* Every asset in the register needs a row in the list. A build that trimmed the rows once
+   left real assets unlisted; a number that is not listed can only ever answer
+   "already exists" when the client tries to add it back, so the row is put back here. */
+function alHealRows(){
+  if(typeof ASSETS === 'undefined' || typeof ASSET_ROWS === 'undefined') return 0;
+  const have = new Set(ASSET_ROWS.map(r=>r.no));
+  const seed = (typeof AL_SEED_NOS !== 'undefined') ? AL_SEED_NOS : new Set();
+  const missing = ASSETS.filter(a=>a && a.no && !seed.has(a.no) && !have.has(a.no));
+  if(!missing.length) return 0;
+  missing.slice().reverse().forEach(a=>{
+    const meta = (typeof ASSET_META !== 'undefined' && ASSET_META[a.no]) || {};
+    ASSET_ROWS.unshift({
+      no:a.no, name:a.name || a.no, sec:a.sec || '', loc:a.loc || '', site:a.site || '',
+      grp:a.group || a.grp || '', upd: meta.acq || alToday(),
+      st: /in/i.test(assetStatusOf(a)) ? 'INACTIVE' : 'ACTIVE',
+      badge:'', pm:0, cm:0, real:true
+    });
+  });
+  return missing.length;
+}

@@ -1,0 +1,3 @@
+/* the register exactly as it ships — every other number in it was added by the client */
+const AL_SEED_NOS = new Set(ASSETS.map(a=>a.no));
+const ASSET_ROWS = (function(){

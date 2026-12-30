@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 95
+   Patches applied: 99
    · cloud layer
    · server auth
    · sign-in note
@@ -84,6 +84,10 @@
    · New Asset: quotes/brackets refused, a duplicate marks the field it matches
    · New Asset: Add checks both fields before writing
    · Edit Asset: Update checks both fields, ignoring the asset itself
+   · Assets list: the demo rows are only trimmed on a demo workspace
+   · Assets list: a row is put back for every asset missing from the list
+   · Assets list: healing runs on boot, right after the trim
+   · Assets list: remember which numbers shipped as the seed
    · WO templates: task types from the sheet
    · WO templates: multiple option sets from the sheet
    · WO templates: checklists from the sheet
@@ -7709,6 +7713,8 @@ const AL_LOCS   = ['IOI City Mall','IOI City Mall (Phase 2)','IOI City Mall'];
 const AL_SECS   = ['Level 2','Level 3','LOBBY-5','LOWER GROUND (HARVEY NORMAN)','Level 12','PARKSON',
                    'Level 1 - L1-LG','Section_Sample'];
 const AL_SITE_CYCLE = ['HQ','HQ','HQ','HQ','SUNWAY','HQ','HQ','KLCC','HQ','PHKL','HQ','JC','HQ','HQ','PERNAS',''];
+/* the register exactly as it ships — every other number in it was added by the client */
+const AL_SEED_NOS = new Set(ASSETS.map(a=>a.no));
 const ASSET_ROWS = (function(){
   const rows = ASSETS.map((a,i)=>({
     no:a.no, name:a.name, sec:a.sec, loc:a.loc, site:a.site, grp:a.group,
@@ -7818,11 +7824,35 @@ function alKeepOnePerSite(rows){
 }
 function alTrimRowsOnce(){
   if(typeof ASSET_ROWS === 'undefined' || ASSET_ROWS.length <= 40) return 0;   /* already a tidy list */
+  /* the demo list is only shaped while it is still the demo. Once the workspace holds
+     assets of its own, every row stays: trimming them hid the client's assets from the
+     list while they stayed in the register, so the only answer was "already exists". */
+  if(typeof AL_SEED_NOS !== 'undefined' && ASSETS.some(a=>a && a.no && !AL_SEED_NOS.has(a.no))) return 0;
   const before = ASSET_ROWS.length;
   const kept = alKeepOnePerSite(ASSET_ROWS.slice());
   ASSET_ROWS.length = 0;
   kept.forEach(r=>ASSET_ROWS.push(r));
   return before - kept.length;
+}
+/* Every asset in the register needs a row in the list. A build that trimmed the rows once
+   left real assets unlisted; a number that is not listed can only ever answer
+   "already exists" when the client tries to add it back, so the row is put back here. */
+function alHealRows(){
+  if(typeof ASSETS === 'undefined' || typeof ASSET_ROWS === 'undefined') return 0;
+  const have = new Set(ASSET_ROWS.map(r=>r.no));
+  const seed = (typeof AL_SEED_NOS !== 'undefined') ? AL_SEED_NOS : new Set();
+  const missing = ASSETS.filter(a=>a && a.no && !seed.has(a.no) && !have.has(a.no));
+  if(!missing.length) return 0;
+  missing.slice().reverse().forEach(a=>{
+    const meta = (typeof ASSET_META !== 'undefined' && ASSET_META[a.no]) || {};
+    ASSET_ROWS.unshift({
+      no:a.no, name:a.name || a.no, sec:a.sec || '', loc:a.loc || '', site:a.site || '',
+      grp:a.group || a.grp || '', upd: meta.acq || alToday(),
+      st: /in/i.test(assetStatusOf(a)) ? 'INACTIVE' : 'ACTIVE',
+      badge:'', pm:0, cm:0, real:true
+    });
+  });
+  return missing.length;
 }
 function alFindAsset(no){
   /* a real asset is a real asset even when it is not one of the rows on show */
@@ -14267,6 +14297,7 @@ function boot(){
   const after = () => {
     try{ storeHeal(seed); }catch(err){}
     try{ alTrimRowsOnce(); }catch(err){}      /* one asset per system site */
+    try{ alHealRows(); }catch(err){}          /* … and every asset of theirs has a row */
     try{ pmBookSweep(); }catch(err){}         /* no bookmark points at a row that is not listed */
     try{ fcSweepView(fcSweep()); }catch(err){}  /* the schedule clock catches up on this visit */
     start();

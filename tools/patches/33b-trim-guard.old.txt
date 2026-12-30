@@ -1,0 +1,2 @@
+function alTrimRowsOnce(){
+  if(typeof ASSET_ROWS === 'undefined' || ASSET_ROWS.length <= 40) return 0;   /* already a tidy list */
