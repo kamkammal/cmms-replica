@@ -15048,9 +15048,9 @@ function exFieldHtml(k){
     head = '<span>' + esc(chosen[0]) + '</span>';
   }
   return '<div class="ex-ms' + (open ? ' open' : '') + '" data-exf="' + k + '">'
-    + '<button type="button" class="ex-btn" data-act="ex-open" data-k="' + k + '"'
+    + '<div class="ex-box" data-act="ex-open" data-k="' + k + '" role="button" tabindex="0"'
     + ' aria-haspopup="listbox" aria-expanded="' + (open ? 'true' : 'false') + '">'
-    + head + icon('chev', 'i') + '</button>'
+    + head + '<span class="ex-caret">' + icon('chev', 'i') + '</span></div>'
     + '<div class="ex-pop"><div class="ex-pop-in">'
     + '<input class="inp-mini ex-q" data-ex-q="' + k + '" value="' + esc(EXV.q[k] || '') + '"'
     + ' placeholder="Search ' + (k === 'site' ? 'system sites' : k === 'loc' ? 'locations' : 'sections') + '…">'
@@ -15065,7 +15065,7 @@ function exStatusHtml(){
   }
   return '<div class="ex-pills" data-exf="st">' + pill('ACTIVE', 'Active') + pill('INACTIVE', 'Inactive') + '</div>';
 }
-function exSheetHtml(){
+function exFormHtml(){
   return '<div class="form-grid">'
     + '<div class="full"><label class="gs-lab">System Sites :</label>' + exFieldHtml('site') + '</div>'
     + '<div class="full"><label class="gs-lab">Asset Location :</label>' + exFieldHtml('loc') + '</div>'
@@ -15076,9 +15076,25 @@ function exSheetHtml(){
     + '<div style="margin-top:16px"><button type="button" class="btn btn-primary"'
     + ' style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="ex-go">Export</button></div>';
 }
+/* the dialog sits in the middle of the screen rather than sliding in from the side */
+function exModalHtml(){
+  return '<div class="ex-modal" id="exModal">'
+    + '<div class="ex-veil" data-act="ex-close"></div>'
+    + '<div class="ex-dialog" role="dialog" aria-modal="true" aria-labelledby="exTitle">'
+    + '<div class="ex-head"><h3 id="exTitle">Export</h3>'
+    + '<button type="button" class="ex-close" data-act="ex-close" aria-label="Close">' + icon('x', 'i') + '</button></div>'
+    + '<div class="ex-body">' + exFormHtml() + '</div>'
+    + '</div></div>';
+}
 function exOpen(){
   exReset();
-  openSheet('Export', exSheetHtml(), true);
+  exClose();
+  document.body.insertAdjacentHTML('beforeend', exModalHtml());
+}
+function exClose(){
+  var m = document.getElementById('exModal');
+  if(m && m.parentNode) m.parentNode.removeChild(m);
+  EXV.open = '';
 }
 
 /* ---------------- repainting (only what changed) ---------------- */
@@ -15158,6 +15174,7 @@ function handleExAct(el){
     case 'ex-clear': exClear(k); break;
     case 'ex-st': exSetStatus(v); break;
     case 'ex-go': exRun(); break;
+    case 'ex-close': exClose(); break;
     default: break;
   }
 }
@@ -15170,8 +15187,9 @@ document.addEventListener('click', function(e){
   exRepaintAll();
 }, true);
 document.addEventListener('keydown', function(e){
-  if(!EXV.open) return;
-  if(e.key === 'Escape' || e.keyCode === 27){ EXV.open = ''; exRepaintAll(); }
+  if(e.key !== 'Escape' && e.keyCode !== 27) return;
+  if(EXV.open){ EXV.open = ''; exRepaintAll(); return; }
+  if(document.getElementById('exModal')) exClose();
 });
 
 /* ---------------- what the filter picks ---------------- */
@@ -15372,7 +15390,7 @@ function exRun(){
   var blob;
   try { blob = exWorkbook(rows); } catch(e){ toast('The spreadsheet could not be built'); return; }
   exDownload('MCube-Assets-' + stamp + '.xlsx', blob);
-  closeSheet();
+  exClose();
   toast('Exported ' + rows.length + ' asset(s) to Excel');
 }
 /* ============================================================

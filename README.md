@@ -348,8 +348,9 @@ Patches: `28a-ie-button`, `28b-ie-state`, `28c-ie-cases`, `28z-assets-io.js.txt`
 
 ## Assets > List: Export → All Assets (Excel)
 
-The Export entry opens a filter sheet titled **Export** (the asset Filter sheet's shape,
-with the asset-name box swapped for a status pair):
+The Export entry opens a centred dialog titled **Export** (the asset Filter sheet's
+fields, with the asset-name box swapped for a status pair; multi-select picks show as
+chips inside their own field):
 
 | field | kind | values |
 | --- | --- | --- |
@@ -361,7 +362,7 @@ with the asset-name box swapped for a status pair):
 - Choosing a site re-filters Location/Section and clears whatever they held.
 - Choosing a Location or Section fills the site when it is still blank.
 - Export filters the asset list by whatever is filled in (all blank = every asset),
-  writes a real `.xlsx`, then closes the sheet.
+  writes a real `.xlsx`, then closes the dialog (Escape or the backdrop close it too).
 
 The workbook is built in the browser — a stored zip around the six SpreadsheetML parts
 (`tools/patches/29z-assets-export.js.txt`) — so there is no dependency and the CSP stays

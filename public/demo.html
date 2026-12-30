@@ -2435,16 +2435,33 @@ html, body {
 .ie-rule { height: 1px; margin: 6px 4px; background: var(--line-2); }
 
 /* ---- Assets > List: Export sheet (searchable single / multi selects) ---- */
+/* the dialog is centred on the screen (this replaced the side sheet) */
+.ex-modal { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.ex-veil { position: absolute; inset: 0; background: rgba(10, 22, 38, .44); }
+.ex-dialog { position: relative; z-index: 1; display: flex; flex-direction: column; width: min(620px, 100%);
+  max-height: calc(100vh - 48px); background: #fff; border-radius: 16px; box-shadow: 0 30px 70px rgba(12, 24, 40, .34); }
+.ex-head { display: flex; align-items: center; gap: 12px; padding: 15px 18px; border-bottom: 1px solid var(--line); }
+.ex-head h3 { font-size: 15px; font-weight: 700; }
+.ex-close { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border: 0;
+  border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.ex-close:hover { background: var(--surface-2); }
+.ex-close svg { width: 14px; height: 14px; }
+.ex-body { padding: 18px; overflow: visible; }
+
 .ex-ms { position: relative; }
-.ex-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 7px 11px;
-  border: 1px solid var(--line-2); border-radius: 9px; background: var(--surface); color: var(--ink-2);
-  font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; }
-.ex-btn:hover { background: var(--surface-2); }
-.ex-btn > svg { width: 12px; height: 12px; margin-left: auto; flex: none; color: var(--muted); }
+/* one box, chips wrap inside it */
+.ex-box { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%;
+  min-height: 40px; box-sizing: border-box; padding: 6px 36px 6px 11px; border: 1px solid var(--line-2);
+  border-radius: 9px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; font-weight: 600;
+  text-align: left; cursor: pointer; }
+.ex-box:hover { background: var(--surface-2); }
+.ex-caret { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); line-height: 0; color: var(--muted); }
+.ex-caret svg { width: 12px; height: 12px; }
 .ex-ph { color: #98a5b6; font-weight: 500; }
-.ex-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.ex-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 999px;
+.ex-chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.ex-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 999px;
   background: var(--brand-soft); color: var(--brand-ink); font-size: 11px; font-weight: 700; }
+.ex-chip > span, .ex-chip { white-space: nowrap; }
 .ex-x { border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1; padding: 0; cursor: pointer; }
 .ex-pop { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 70; }
 .ex-ms.open .ex-pop { display: block; }
@@ -17640,9 +17657,9 @@ function exFieldHtml(k){
     head = '<span>' + esc(chosen[0]) + '</span>';
   }
   return '<div class="ex-ms' + (open ? ' open' : '') + '" data-exf="' + k + '">'
-    + '<button type="button" class="ex-btn" data-act="ex-open" data-k="' + k + '"'
+    + '<div class="ex-box" data-act="ex-open" data-k="' + k + '" role="button" tabindex="0"'
     + ' aria-haspopup="listbox" aria-expanded="' + (open ? 'true' : 'false') + '">'
-    + head + icon('chev', 'i') + '</button>'
+    + head + '<span class="ex-caret">' + icon('chev', 'i') + '</span></div>'
     + '<div class="ex-pop"><div class="ex-pop-in">'
     + '<input class="inp-mini ex-q" data-ex-q="' + k + '" value="' + esc(EXV.q[k] || '') + '"'
     + ' placeholder="Search ' + (k === 'site' ? 'system sites' : k === 'loc' ? 'locations' : 'sections') + '…">'
@@ -17657,7 +17674,7 @@ function exStatusHtml(){
   }
   return '<div class="ex-pills" data-exf="st">' + pill('ACTIVE', 'Active') + pill('INACTIVE', 'Inactive') + '</div>';
 }
-function exSheetHtml(){
+function exFormHtml(){
   return '<div class="form-grid">'
     + '<div class="full"><label class="gs-lab">System Sites :</label>' + exFieldHtml('site') + '</div>'
     + '<div class="full"><label class="gs-lab">Asset Location :</label>' + exFieldHtml('loc') + '</div>'
@@ -17668,9 +17685,25 @@ function exSheetHtml(){
     + '<div style="margin-top:16px"><button type="button" class="btn btn-primary"'
     + ' style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="ex-go">Export</button></div>';
 }
+/* the dialog sits in the middle of the screen rather than sliding in from the side */
+function exModalHtml(){
+  return '<div class="ex-modal" id="exModal">'
+    + '<div class="ex-veil" data-act="ex-close"></div>'
+    + '<div class="ex-dialog" role="dialog" aria-modal="true" aria-labelledby="exTitle">'
+    + '<div class="ex-head"><h3 id="exTitle">Export</h3>'
+    + '<button type="button" class="ex-close" data-act="ex-close" aria-label="Close">' + icon('x', 'i') + '</button></div>'
+    + '<div class="ex-body">' + exFormHtml() + '</div>'
+    + '</div></div>';
+}
 function exOpen(){
   exReset();
-  openSheet('Export', exSheetHtml(), true);
+  exClose();
+  document.body.insertAdjacentHTML('beforeend', exModalHtml());
+}
+function exClose(){
+  var m = document.getElementById('exModal');
+  if(m && m.parentNode) m.parentNode.removeChild(m);
+  EXV.open = '';
 }
 
 /* ---------------- repainting (only what changed) ---------------- */
@@ -17750,6 +17783,7 @@ function handleExAct(el){
     case 'ex-clear': exClear(k); break;
     case 'ex-st': exSetStatus(v); break;
     case 'ex-go': exRun(); break;
+    case 'ex-close': exClose(); break;
     default: break;
   }
 }
@@ -17762,8 +17796,9 @@ document.addEventListener('click', function(e){
   exRepaintAll();
 }, true);
 document.addEventListener('keydown', function(e){
-  if(!EXV.open) return;
-  if(e.key === 'Escape' || e.keyCode === 27){ EXV.open = ''; exRepaintAll(); }
+  if(e.key !== 'Escape' && e.keyCode !== 27) return;
+  if(EXV.open){ EXV.open = ''; exRepaintAll(); return; }
+  if(document.getElementById('exModal')) exClose();
 });
 
 /* ---------------- what the filter picks ---------------- */
@@ -17964,7 +17999,7 @@ function exRun(){
   var blob;
   try { blob = exWorkbook(rows); } catch(e){ toast('The spreadsheet could not be built'); return; }
   exDownload('MCube-Assets-' + stamp + '.xlsx', blob);
-  closeSheet();
+  exClose();
   toast('Exported ' + rows.length + ' asset(s) to Excel');
 }
 /* ============================================================
