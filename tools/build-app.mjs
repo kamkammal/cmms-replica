@@ -228,6 +228,7 @@ replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', 
 js = js + patch('30z-assets-bulk-import.js.txt');
 js = js + patch('35z-assets-replace.js.txt');
 js = js + patch('42z-filter-dialog.js.txt');
+js = js + patch('44a-al-chips.js.txt');
 
 /* ---- 42. Filter: one centred dialog (Filter -> Apply Filter) for the three lists ---- */
 replacePair('Filter dialog: Assets > List opens it', '42a-al-filter-open');
@@ -244,6 +245,15 @@ replacePair('Filter dialog: Corrective > List opens it', '42i-cm-open');
 replacePair('Filter dialog: Corrective rows accept multi-picks', '42j-cm-filtered');
 replacePair('Filter dialog: Corrective chips show every pick', '42m-cm-chips');
 replacePair('Filter dialog: Corrective applies it', '42n-cm-apply');
+
+/* ---- 44. the four lists read alike: Assets shows the Filtered Values chips, and every
+        list filters the Asset Number the register shows (not the asset group, not the
+        asset name); Schedule Type is the list maintained in Settings ---- */
+replaceOnce('Assets > List shows the Filtered Values chips', '    <div class="al-sub">',
+  '    ${alChips()}\n    <div class="al-sub">');
+replacePair('Filter fields: Preventive filters the asset number', '44b-pm-base');
+replacePair('Filter fields: Preventive chip shows the asset number', '44c-pm-chips');
+replacePair('Filter fields: Corrective filters the asset number', '44d-cm-filtered');
 
 /* ---- 41. every asset link carries the number percent-encoded, so a number or a name
         with a bracket, a space or a slash still opens the right asset ---- */

@@ -251,6 +251,9 @@ Notes on what you'll see while it runs:
 - Only a red **error** matters. Most likely one: `No such bucket` → the name in Part 4 is
   wrong; fix it and run `npm run deploy` again.
 
+> Installing a **newer round** of the app later? Don't redo Parts 1–6 — see
+> [Updating an existing install](#updating-an-existing-install) below.
+
 ---
 
 ## Part 7 — Prove it works (three checks, in order)
@@ -373,6 +376,78 @@ nothing to hide — `npm run deploy` is enough.
 **Working locally first** (nothing cloud-side changes): `npm run dev`, open
 `http://localhost:8787`, sign in `admin` / `M-Cube@2026`. Handy for trying things before
 deploying.
+
+---
+
+## Updating an existing install
+
+Every round of the app comes as one of two zips. They are **not** interchangeable — pick by
+whether `C:\CMMS\mcube-cmms-cloudflare` already exists on this computer:
+
+| zip | size | what it is | use it when |
+| --- | --- | --- | --- |
+| `mcube-cmms-update-NN.zip` | ~250 files | **an overlay** — only `src\`, `tools\`, `public\`, `wrangler.jsonc`, `README.md`, the deploy docs | the folder is **already there** (every normal update) |
+| `mcube-cmms-full.zip` | ~290 files | the **whole project** — adds `package.json`, `vendor\`, `dev\`, `tests\` | a **new** machine, or you deleted the folder |
+
+An update zip has **no `package.json` and no `node_modules`**, so unpacking it into an empty
+folder and deploying from there is wrong. Put it **on top of** the folder you already have.
+
+### Paste it as one line
+
+PowerShell's console asks *"…do you want to run the remaining lines?"* whenever you paste a
+block of several lines. Each command below is therefore a **single line** — paste it, press
+Enter once, and it just runs. Change only the zip name (`-43` → `-44` …) when a newer round
+arrives.
+
+**The normal update — one line, run it from the project folder** (`cd C:\CMMS\mcube-cmms-cloudflare`
+first if you're not already there). It finds the newest update zip in Downloads, unpacks it over
+the folder, and commits + pushes — the same shape as every previous round:
+
+```powershell
+$z = Get-ChildItem "$env:USERPROFILE\Downloads\mcube-cmms-update-43*.zip" | Sort-Object LastWriteTime | Select-Object -Last 1; tar -xf $z.FullName -C . ; git add -A ; git commit -m "export popup: one fixed field height, floating value list, three rows, section fills location" ; git push
+```
+
+What each part does: `$z = …` picks the newest matching zip (so `-43` can stay in the pattern
+even if you download it twice); `tar -xf … -C .` unpacks it into the folder you're standing in —
+Windows' built-in `tar` handles `.zip`; `git add -A`, `git commit`, `git push` record the round
+and trigger the deploy.
+
+Only the **pattern** (`-43`) and the **commit message** change from round to round. Nothing else.
+
+✔ **You should see** `git push` report the branch updated, then Cloudflare start a deployment
+(its dashboard shows the commit). If you deploy by hand instead of from git, swap the tail for
+`; npm run deploy` — you don't need both.
+
+**Undo an unpack you didn't want:** `git checkout -- .` puts the tracked files back as they were
+before the extract; no backup copy needed.
+
+**Brand-new machine instead — one line each:**
+
+```powershell
+Expand-Archive "$HOME\Downloads\mcube-cmms-full.zip" -DestinationPath C:\CMMS\mcube-cmms-cloudflare -Force
+```
+
+```powershell
+cd C:\CMMS\mcube-cmms-cloudflare; npm install; npx wrangler login; npm run deploy
+```
+
+(The first line makes the folder; the second installs the tools, logs you in and deploys. Only
+this path needs `npm install` and `wrangler login`.)
+
+### Prove the update landed
+
+Open `https://YOUR-URL.workers.dev/api/health` in the browser (or run
+`(Invoke-WebRequest https://YOUR-URL.workers.dev/api/health -UseBasicParsing).Content`). The
+`"build"` value names the round, e.g. `"build":"export-popup-1"` for round 43. If it still shows
+the old name, the deploy hasn't finished or the browser cache won — press **Ctrl+F5**, and check
+that you unpacked into the project folder and not into a new folder beside it.
+
+### What an update actually changes
+
+Small on purpose: round 43 changed **7 files** — `public/assets/app.js`, `public/assets/app.css`,
+`tools/standalone.css`, `tools/patches/29z-assets-export.js.txt`,
+`tools/patches/42z-filter-dialog.js.txt`, `src/index.js`, `README.md`. Everything else in the
+zip is byte-identical to the previous round, which is why `-Force` over the top is safe.
 
 ---
 

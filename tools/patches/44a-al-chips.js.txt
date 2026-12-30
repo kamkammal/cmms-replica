@@ -1,0 +1,48 @@
+/* ================= Assets > List — the "Filtered Values" strip ================= */
+/* Preventive and Corrective already show what is filtering the list as removable chips
+   under their toolbar. The Asset list now does the same, drawn with the same markup and
+   styles, so the four lists read alike:
+
+     Filtered Values   [ System Sites : Sunway × ] [ Asset Location : Level 12 × ]
+                       [ Asset Section : East Wing × ] [ Status : Active × ]
+
+   One chip per field — the × clears that field and nothing else, then the list is redrawn
+   without it. The site chip is the same value the List menu sets, and the status chip is
+   the same value as the All / Active / Inactive pills, so both stay in step. */
+
+function alChips(){
+  if(typeof ALV === 'undefined' || !ALV) return '';
+  var out = [];
+  if(ALV.site) out.push(['site', 'System Sites',
+    ALV.site === AL_OTHER ? FL_NA : (alSiteName(ALV.site) || ALV.site)]);
+  var flt = ALV.flt || {};
+  if(flt.locs && flt.locs.length) out.push(['loc', 'Asset Location', flt.locs.join(', ')]);
+  if(flt.secs && flt.secs.length) out.push(['sec', 'Asset Section', flt.secs.join(', ')]);
+  if(ALV.tab === 'active' || ALV.tab === 'inactive')
+    out.push(['status', 'Status', ALV.tab === 'active' ? 'Active' : 'Inactive']);
+  if(!out.length) return '';
+  return '<div class="pm-fv"><span class="pm-fv-t">Filtered Values</span>'
+    + '<div class="pm-chips">' + out.map(function(c){
+        return '<button class="pm-chip" data-act="al-chip" data-k="' + c[0] + '">'
+          + c[1] + ' : ' + esc(c[2]) + ' <span class="x">×</span></button>';
+      }).join('') + '</div></div>';
+}
+
+/* the × on a chip clears just that field */
+document.addEventListener('click', function(ev){
+  var el = ev.target && ev.target.closest ? ev.target.closest('[data-act="al-chip"]') : null;
+  if(!el) return;
+  ev.preventDefault(); ev.stopPropagation();
+  var k = el.getAttribute('data-k');
+  if(k === 'site') ALV.site = '';
+  else if(k === 'status') ALV.tab = 'all';
+  else if(k === 'loc' || k === 'sec'){
+    ALV.flt = ALV.flt || { locs: [], secs: [] };
+    if(k === 'loc') ALV.flt.locs = []; else ALV.flt.secs = [];
+    if(!(ALV.flt.locs || []).length && !(ALV.flt.secs || []).length) ALV.flt = null;
+  }
+  ALV.page = 1;
+  if(ALV.sel && ALV.sel.clear) ALV.sel.clear();
+  refreshAl();
+  toast('Filter removed');
+}, true);

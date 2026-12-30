@@ -1,0 +1,10 @@
+  const a = PMV.adv;
+  if(a){
+    if(a.site) rows = rows.filter(r=>flHit(r.site, a.site));
+    if(a.loc)  rows = rows.filter(r=>flHit(r.loc, a.loc));
+    if(a.sec)  rows = rows.filter(r=>flHit(r.sec, a.sec));
+    if(a.grp)  rows = rows.filter(r=>flHit(r.grp, a.grp));
+    if(a.sched)rows = rows.filter(r=>flHit(r.sched, a.sched));
+    if(a.from) rows = rows.filter(r=>r.plan>=a.from);
+    if(a.to)   rows = rows.filter(r=>r.plan<=a.to);
+  }

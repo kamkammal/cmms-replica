@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 124
+   Patches applied: 128
    · cloud layer
    · server auth
    · sign-in note
@@ -91,6 +91,10 @@
    · Filter dialog: Corrective rows accept multi-picks
    · Filter dialog: Corrective chips show every pick
    · Filter dialog: Corrective applies it
+   · Assets > List shows the Filtered Values chips
+   · Filter fields: Preventive filters the asset number
+   · Filter fields: Preventive chip shows the asset number
+   · Filter fields: Corrective filters the asset number
    · Asset links: dashboard search result
    · Asset links: work order detail dash
    · Asset links: PM warning line
@@ -1543,6 +1547,7 @@ function pmBase(){
     if(a.site) rows = rows.filter(r=>flHit(r.site, a.site));
     if(a.loc)  rows = rows.filter(r=>flHit(r.loc, a.loc));
     if(a.sec)  rows = rows.filter(r=>flHit(r.sec, a.sec));
+    if(a.asset)rows = rows.filter(r=>flHit(r.asset, a.asset));
     if(a.grp)  rows = rows.filter(r=>flHit(r.grp, a.grp));
     if(a.sched)rows = rows.filter(r=>flHit(r.sched, a.sched));
     if(a.from) rows = rows.filter(r=>r.plan>=a.from);
@@ -1658,7 +1663,8 @@ function pmChips(){
     if(flTxt(a.site))  out.push(['site','System Sites',alSiteName(a.site)]);
     if(flTxt(a.loc))   out.push(['loc','Asset Location',flTxt(a.loc)]);
     if(flTxt(a.sec))   out.push(['sec','Asset Section',flTxt(a.sec)]);
-    if(flTxt(a.grp))   out.push(['grp','Asset',flTxt(a.grp)]);
+    if(flTxt(a.asset)) out.push(['asset','Asset',flTxt(a.asset)]);
+    if(flTxt(a.grp))   out.push(['grp','Asset Group',flTxt(a.grp)]);
     if(flTxt(a.sched)) out.push(['sched','Schedule Type',flTxt(a.sched)]);
     if(a.from || a.to) out.push(['range','Date Range',(a.from?pmShort(a.from):'…')+' - '+(a.to?pmShort(a.to):'…')]);
   }
@@ -5867,7 +5873,7 @@ function cmFiltered(){
     if(adv.site) rows = rows.filter(w=>flHit(w.site, adv.site));
     if(adv.loc) rows = rows.filter(w=>flHit(assetOf(w.asset).loc, adv.loc));
     if(adv.sec) rows = rows.filter(w=>flHit(assetOf(w.asset).sec, adv.sec));
-    if(adv.asset) rows = rows.filter(w=>flHit(assetOf(w.asset).name, adv.asset));
+    if(adv.asset) rows = rows.filter(w=>flHit(w.asset, adv.asset));
     if(adv.from) rows = rows.filter(w=>(w.breakdown || '') >= adv.from);
     if(adv.to) rows = rows.filter(w=>(w.breakdown || '') <= adv.to);
   }
@@ -7857,6 +7863,7 @@ function alPageBody(){
         ${ieWrapHtml()}
       </div>
     </div>
+    ${alChips()}
     <div class="al-sub">
       <label class="set-bar">Show
         <select class="inp-mini" data-al-size>${[16,25,50,100].map(x=>`<option ${x===ALV.size?'selected':''}>${x}</option>`).join('')}</select>
@@ -15944,9 +15951,16 @@ function flHit(val, want){
   if(Array.isArray(want)) return !want.length || want.indexOf(val) >= 0;
   return val === want;
 }
+/* Schedule Types are the ones maintained in Settings; PM_SCHEDS is only a fallback for a
+   workspace that has not loaded its Settings yet */
+function flScheds(){
+  if(typeof AS_ROWS !== 'undefined' && AS_ROWS && AS_ROWS.sched && AS_ROWS.sched.length)
+    return AS_ROWS.sched.map(function(r){ return r.n; });
+  return (typeof PM_SCHEDS !== 'undefined' ? PM_SCHEDS.slice() : []);
+}
 function flFields(){
   if(FLV.target === 'assets') return ['site','loc','sec','st'];
-  if(FLV.target === 'pm')     return ['site','loc','sec','asset','by','date','sched'];
+  if(FLV.target === 'pm')     return ['site','loc','sec','asset','date','sched'];
   return ['site','loc','sec','asset','date'];
 }
 function flLabel(k){
@@ -15976,10 +15990,10 @@ function flRecs(){
   if(FLV.target === 'assets')
     return ASSET_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.name}; });
   if(FLV.target === 'pm')
-    return PM_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.grp}; });
+    return PM_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.asset}; });
   return cmAll().map(function(w){
     var a = assetOf(w.asset);
-    return {site:w.site, loc:a.loc, sec:a.sec, asset:a.name};
+    return {site:w.site, loc:a.loc, sec:a.sec, asset:w.asset};
   });
 }
 function flSiteOpt(){ return FL.site && FL.site !== FL_NA ? { n:FL.site, code:exSiteCodeFor(FL.site) } : null; }
@@ -15991,7 +16005,7 @@ function flSiteMatch(rowSite, want){
 function flChoices(k){
   var recs = flRecs();
   if(k === 'by') return ['Planned Date','Schedule Type'];
-  if(k === 'sched') return (typeof PM_SCHEDS !== 'undefined' ? PM_SCHEDS.slice() : []);
+  if(k === 'sched') return flScheds();
   if(k === 'site'){
     var out = [], seen = {}, none = false;
     recs.forEach(function(r){
@@ -16104,8 +16118,8 @@ function flOpen(target){
     var a = (target === 'pm' ? PMV.adv : CMV.adv) || {};
     FL.site = a.site ? (alSiteName(a.site) || a.site) : '';
     FL.locs = flArr(a.loc); FL.secs = flArr(a.sec);
-    FL.assets = flArr(target === 'pm' ? a.grp : a.asset);
-    FL.sched = a.sched || ''; FL.by = a.by || '';
+    FL.assets = flArr(a.asset);
+    FL.sched = a.sched || '';
     FL.from = a.from || ''; FL.to = a.to || '';
   }
   flClose();
@@ -16122,7 +16136,7 @@ function flRepaint(k){
   f.outerHTML = (k === 'st') ? flStatusHtml() : (k === 'date') ? flDateHtml() : flFieldHtml(k);
   if(FLV.open === k) flFit(k);
 }
-function flRepaintAll(){ ['site','loc','sec','asset','sched','by','st'].forEach(flRepaint); }
+function flRepaintAll(){ ['site','loc','sec','asset','sched','st'].forEach(flRepaint); }
 /* same as Export: the list floats over the fields and the button, so nothing is squeezed */
 function flFit(k){
   var f = document.querySelector('[data-flf="' + k + '"]');
@@ -16168,9 +16182,8 @@ function flApply(){
     flClose(); refreshAl();
   } else if(t === 'pm'){
     var adv = { site: FL.site ? exSiteCodeFor(FL.site) : '', loc: FL.locs.slice(), sec: FL.secs.slice(),
-                grp: FL.assets.slice(), sched: FL.sched, by: FL.by || 'Planned Date',
-                from: FL.from, to: FL.to };
-    PMV.adv = (adv.site || adv.loc.length || adv.sec.length || adv.grp.length || adv.sched || adv.from || adv.to) ? adv : null;
+                asset: FL.assets.slice(), sched: FL.sched, from: FL.from, to: FL.to };
+    PMV.adv = (adv.site || adv.loc.length || adv.sec.length || adv.asset.length || adv.sched || adv.from || adv.to) ? adv : null;
     PMV.page = 1;
     flClose(); refreshPmPage();
   } else {
@@ -16232,6 +16245,54 @@ document.addEventListener('click', function(e){
   var t = e.target;
   if(t && t.closest && t.closest('.fl-ms')) return;
   FLV.open = ''; flRepaintAll();
+}, true);
+/* ================= Assets > List — the "Filtered Values" strip ================= */
+/* Preventive and Corrective already show what is filtering the list as removable chips
+   under their toolbar. The Asset list now does the same, drawn with the same markup and
+   styles, so the four lists read alike:
+
+     Filtered Values   [ System Sites : Sunway × ] [ Asset Location : Level 12 × ]
+                       [ Asset Section : East Wing × ] [ Status : Active × ]
+
+   One chip per field — the × clears that field and nothing else, then the list is redrawn
+   without it. The site chip is the same value the List menu sets, and the status chip is
+   the same value as the All / Active / Inactive pills, so both stay in step. */
+
+function alChips(){
+  if(typeof ALV === 'undefined' || !ALV) return '';
+  var out = [];
+  if(ALV.site) out.push(['site', 'System Sites',
+    ALV.site === AL_OTHER ? FL_NA : (alSiteName(ALV.site) || ALV.site)]);
+  var flt = ALV.flt || {};
+  if(flt.locs && flt.locs.length) out.push(['loc', 'Asset Location', flt.locs.join(', ')]);
+  if(flt.secs && flt.secs.length) out.push(['sec', 'Asset Section', flt.secs.join(', ')]);
+  if(ALV.tab === 'active' || ALV.tab === 'inactive')
+    out.push(['status', 'Status', ALV.tab === 'active' ? 'Active' : 'Inactive']);
+  if(!out.length) return '';
+  return '<div class="pm-fv"><span class="pm-fv-t">Filtered Values</span>'
+    + '<div class="pm-chips">' + out.map(function(c){
+        return '<button class="pm-chip" data-act="al-chip" data-k="' + c[0] + '">'
+          + c[1] + ' : ' + esc(c[2]) + ' <span class="x">×</span></button>';
+      }).join('') + '</div></div>';
+}
+
+/* the × on a chip clears just that field */
+document.addEventListener('click', function(ev){
+  var el = ev.target && ev.target.closest ? ev.target.closest('[data-act="al-chip"]') : null;
+  if(!el) return;
+  ev.preventDefault(); ev.stopPropagation();
+  var k = el.getAttribute('data-k');
+  if(k === 'site') ALV.site = '';
+  else if(k === 'status') ALV.tab = 'all';
+  else if(k === 'loc' || k === 'sec'){
+    ALV.flt = ALV.flt || { locs: [], secs: [] };
+    if(k === 'loc') ALV.flt.locs = []; else ALV.flt.secs = [];
+    if(!(ALV.flt.locs || []).length && !(ALV.flt.secs || []).length) ALV.flt = null;
+  }
+  ALV.page = 1;
+  if(ALV.sel && ALV.sel.clear) ALV.sel.clear();
+  refreshAl();
+  toast('Filter removed');
 }, true);
 /* ============================================================
    Assets > List: Import / Export menu

@@ -35,9 +35,16 @@ function flHit(val, want){
   if(Array.isArray(want)) return !want.length || want.indexOf(val) >= 0;
   return val === want;
 }
+/* Schedule Types are the ones maintained in Settings; PM_SCHEDS is only a fallback for a
+   workspace that has not loaded its Settings yet */
+function flScheds(){
+  if(typeof AS_ROWS !== 'undefined' && AS_ROWS && AS_ROWS.sched && AS_ROWS.sched.length)
+    return AS_ROWS.sched.map(function(r){ return r.n; });
+  return (typeof PM_SCHEDS !== 'undefined' ? PM_SCHEDS.slice() : []);
+}
 function flFields(){
   if(FLV.target === 'assets') return ['site','loc','sec','st'];
-  if(FLV.target === 'pm')     return ['site','loc','sec','asset','by','date','sched'];
+  if(FLV.target === 'pm')     return ['site','loc','sec','asset','date','sched'];
   return ['site','loc','sec','asset','date'];
 }
 function flLabel(k){
@@ -67,10 +74,10 @@ function flRecs(){
   if(FLV.target === 'assets')
     return ASSET_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.name}; });
   if(FLV.target === 'pm')
-    return PM_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.grp}; });
+    return PM_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.asset}; });
   return cmAll().map(function(w){
     var a = assetOf(w.asset);
-    return {site:w.site, loc:a.loc, sec:a.sec, asset:a.name};
+    return {site:w.site, loc:a.loc, sec:a.sec, asset:w.asset};
   });
 }
 function flSiteOpt(){ return FL.site && FL.site !== FL_NA ? { n:FL.site, code:exSiteCodeFor(FL.site) } : null; }
@@ -82,7 +89,7 @@ function flSiteMatch(rowSite, want){
 function flChoices(k){
   var recs = flRecs();
   if(k === 'by') return ['Planned Date','Schedule Type'];
-  if(k === 'sched') return (typeof PM_SCHEDS !== 'undefined' ? PM_SCHEDS.slice() : []);
+  if(k === 'sched') return flScheds();
   if(k === 'site'){
     var out = [], seen = {}, none = false;
     recs.forEach(function(r){
@@ -195,8 +202,8 @@ function flOpen(target){
     var a = (target === 'pm' ? PMV.adv : CMV.adv) || {};
     FL.site = a.site ? (alSiteName(a.site) || a.site) : '';
     FL.locs = flArr(a.loc); FL.secs = flArr(a.sec);
-    FL.assets = flArr(target === 'pm' ? a.grp : a.asset);
-    FL.sched = a.sched || ''; FL.by = a.by || '';
+    FL.assets = flArr(a.asset);
+    FL.sched = a.sched || '';
     FL.from = a.from || ''; FL.to = a.to || '';
   }
   flClose();
@@ -213,7 +220,7 @@ function flRepaint(k){
   f.outerHTML = (k === 'st') ? flStatusHtml() : (k === 'date') ? flDateHtml() : flFieldHtml(k);
   if(FLV.open === k) flFit(k);
 }
-function flRepaintAll(){ ['site','loc','sec','asset','sched','by','st'].forEach(flRepaint); }
+function flRepaintAll(){ ['site','loc','sec','asset','sched','st'].forEach(flRepaint); }
 /* same as Export: the list floats over the fields and the button, so nothing is squeezed */
 function flFit(k){
   var f = document.querySelector('[data-flf="' + k + '"]');
@@ -259,9 +266,8 @@ function flApply(){
     flClose(); refreshAl();
   } else if(t === 'pm'){
     var adv = { site: FL.site ? exSiteCodeFor(FL.site) : '', loc: FL.locs.slice(), sec: FL.secs.slice(),
-                grp: FL.assets.slice(), sched: FL.sched, by: FL.by || 'Planned Date',
-                from: FL.from, to: FL.to };
-    PMV.adv = (adv.site || adv.loc.length || adv.sec.length || adv.grp.length || adv.sched || adv.from || adv.to) ? adv : null;
+                asset: FL.assets.slice(), sched: FL.sched, from: FL.from, to: FL.to };
+    PMV.adv = (adv.site || adv.loc.length || adv.sec.length || adv.asset.length || adv.sched || adv.from || adv.to) ? adv : null;
     PMV.page = 1;
     flClose(); refreshPmPage();
   } else {

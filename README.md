@@ -49,6 +49,23 @@ npm run dev          # http://localhost:8787  — runs the real Worker against a
 `.devdata/r2/`, the files in `public/`, and a generated `SESSION_SECRET`. Same router,
 same auth, same merge code that deploys — nothing is re-implemented for development.
 
+## Updating an install that already exists
+
+`mcube-cmms-update-NN.zip` is an **overlay** (no `package.json`, no `node_modules`) — unpack it
+on top of the folder you already deploy from and redeploy; only the files that round changed are
+replaced:
+
+```powershell
+$z = Get-ChildItem "$env:USERPROFILE\Downloads\mcube-cmms-update-43*.zip" | Sort-Object LastWriteTime | Select-Object -Last 1; tar -xf $z.FullName -C . ; git add -A ; git commit -m "export popup: one fixed field height, floating value list, three rows, section fills location" ; git push
+```
+
+Run it from the project folder. Swap the tail for `; npm run deploy` if you deploy by hand
+instead of from git.
+
+`mcube-cmms-full.zip` is the whole project, for a new machine (`npm install` + `npx wrangler
+login` needed). Step-by-step, including why the commands are one line each, is in
+[DEPLOY-WINDOWS.md](DEPLOY-WINDOWS.md#updating-an-existing-install).
+
 Sign in with `admin` / `M-Cube@2026` (dev seeds it without the forced password change).
 `npm run dev:reset` wipes the local bucket and starts clean.
 
@@ -418,19 +435,30 @@ a filter is on, and the dialog reopens on the filter the list is already using.
 | list | fields |
 | --- | --- |
 | Assets | System Sites · Asset Location · Asset Section · Status (Active / Inactive) |
-| Preventive | System Sites · Asset Location · Asset Section · Asset · Filter by · Planned Date Range · Schedule Type |
+| Preventive | System Sites · Asset Location · Asset Section · Asset · Planned Date Range · Schedule Type |
 | Corrective | System Sites · Asset Location · Asset Section · Asset · Event Date Range |
 
 - Choosing a site re-filters Location/Section/Asset to that site and clears whatever they
   held; choosing a Location or Section first fills the site in, exactly like Export.
 - Location, Section and Asset take several values at once and match any of them.
+- **Asset means the asset number** — the value the list's own *Asset* column shows
+  (Preventive: `FCU-TE-L6-PW2-09`; Corrective: the number the work order is raised on). It no
+  longer means the asset group, and it is no longer matched against the asset's name.
+- **Schedule Type** is the list maintained in **Settings → Schedule Types**, in that order —
+  add a type there and it appears in the popup without a rebuild.
+- Preventive has no **Filter by** row: the schedule type and the date range are the filter.
 - **Assets only:** the Status row and the **All / Active / Inactive** pills above the list are
   the *same* value. Choosing Active in the dialog selects the Active pill when it applies, and
   pressing a pill fills the Status row the next time the dialog opens.
 - Preventive and Corrective keep their workflow statuses on their own status button above the
   list, so the dialog has no Status row there.
-- The chosen values show above the list as the removable `Filtered Values` chips
-  (`Filter dialog: …` patch pairs `42a`–`42n`, dialog in `42z-filter-dialog.js.txt`).
+- The chosen values show above the list as the removable `Filtered Values` chips, on **all
+  four** lists — Assets gets them too: `System Sites : Sunway ×`, `Asset Location : Level 12 ×`,
+  `Asset Section : East Wing ×`, `Status : Active ×`. One chip per field and its `×` clears just
+  that field; the site chip is the same value the **List** menu sets and the status chip is the
+  same value as the **All / Active / Inactive** pills, so all three stay in step.
+  (`Filter dialog: …` patch pairs `42a`–`42n`, `44b`–`44d`; dialog in
+  `42z-filter-dialog.js.txt`, Assets chips in `44a-al-chips.js.txt`.)
 
 ### How the fields look and behave (Export and Filter)
 
