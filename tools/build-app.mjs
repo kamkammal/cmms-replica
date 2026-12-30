@@ -226,6 +226,7 @@ js = js + patch('29z-assets-export.js.txt');
 /* ---- 30. Assets > List: Add Asset In Bulk (read the client's own .xlsx) ---- */
 replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', '30a-bulk-pick');
 js = js + patch('30z-assets-bulk-import.js.txt');
+js = js + patch('35z-assets-replace.js.txt');
 
 /* ---- 31. an asset number in the address bar is percent-encoded ---- */
 replacePair('Assets: decode the asset number in the route (detail, edit, logs, schedule)', '31b-asset-route');

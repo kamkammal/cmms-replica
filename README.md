@@ -402,7 +402,28 @@ same way the New Asset page does.
 The sheet is read in the browser: a zip reader plus the worksheet XML, with the
 browser's `DecompressionStream` for deflate — no dependency, CSP still `script-src 'self'`.
 Import is idempotent: running the same file twice adds nothing the second time.
-The **Replace Asset List** entry still only closes the menu.
+
+### Import → Replace Asset List
+
+Same file picker, same reading rules (row 3, column B, the six mandatory values, no quotes
+or brackets) — but the list is **rebuilt from the sheet** instead of added to, and nothing
+happens until the client says so:
+
+1. Choosing a file opens a confirmation in the middle of the screen: the file name, what a
+   replace does, and the warning that work orders, PM schedules and logs mentioning a
+   removed asset keep their numbers but lose the asset behind them. **Cancel** (or Escape,
+   or the dimmed backdrop) leaves everything untouched; nothing is read before confirming.
+2. On **Yes, replace the list** the sheet is read, then:
+   - an Asset No **already in the list** → that asset takes the sheet's values (name, site,
+     location, section, group, type, make, model, serial, acquired date and the rest of the
+     New Asset meta; a field the sheet does not carry is left as it is), its list row and
+     Settings entries are updated, and its history gets an entry;
+   - an Asset No **not in the list** → a new asset is created, exactly like the bulk import;
+   - an asset the sheet **does not mention** → removed from the list (with its meta and log).
+3. Work orders, PM schedules and logs are never rewritten — they keep their own copy of the
+   asset number. One save at the end, the list is redrawn, and the toast reads
+   `Asset list replaced — N updated · M added · K removed` (+ skipped rows).
+4. A file with no usable row changes nothing at all.
 
 ### Assets that vanished from the list (fixed)
 

@@ -7967,6 +7967,7 @@ function handleAlAct(el){
     case 'al-ie-pick': {
       IEV.open = false; repaintIe();
       if(el.dataset.k === 'excel') exOpen();
+      else if(el.dataset.k === 'replace') ieReplacePick();
       else if(el.dataset.k === 'add') ieBulkPick();
       break;
     }
@@ -13038,6 +13039,7 @@ async function handleActionCore(el){
       else if(act.indexOf('edt-')===0) handleEdtAct(el);
       else if(act.indexOf('al-')===0) handleAlAct(el);
       else if(act.indexOf('ex-')===0) handleExAct(el);
+      else if(act.indexOf('ier-')===0) handleIerAct(el);
       else if(act.indexOf('dtl-')===0) handleAdAct(el);
       else if(act.indexOf('maint-')===0) handleAdAct(el);
       else if(act.indexOf('sch-')===0) handleAdAct(el);
@@ -15666,14 +15668,16 @@ function ieAddAsset(v){
   alogAdd(rec.no, 'Add the new Asset Name: ' + rec.name + '. Asset No: ' + rec.no);
 }
 
-/* ---------------- the run ---------------- */
-async function ieBulkRun(file){
+/* ---------------- reading the sheet (shared by both Import entries) ---------------- */
+/* returns { err } or { rows, skipped, firstSkip, dupes } — every row that came back
+   carries the six mandatory values, no quotes or brackets, and a number and a name
+   that no earlier row in the same sheet already used. */
+async function ieParseFile(file){
   var name = String(file.name || '');
   if(!/\.(xlsx|xlsm)$/i.test(name)){
-    toast(/\.xls$/i.test(name)
+    return { err: /\.xls$/i.test(name)
       ? 'That is the old .xls format — open it in Excel and save as .xlsx'
-      : 'Pick an Excel sheet (.xlsx)');
-    return;
+      : 'Pick an Excel sheet (.xlsx)' };
   }
   var table, parts = null, own = false;
   try {
@@ -15681,10 +15685,9 @@ async function ieBulkRun(file){
     parts = await xrUnzip(buf);
     table = await xrTable(buf);
   } catch(e){
-    toast('That file could not be read — save it as .xlsx (Excel 2007 or later)');
-    return;
+    return { err: 'That file could not be read — save it as .xlsx (Excel 2007 or later)' };
   }
-  if(!table.length){ toast('That sheet is empty'); return; }
+  if(!table.length) return { err: 'That sheet is empty' };
 
   /* the header row is the first row that names an Asset No or Asset Name */
   var fieldOf = ieFieldMap(), header = null, head = {}, h, j;
@@ -15707,10 +15710,7 @@ async function ieBulkRun(file){
   };
   var hit = iePickHead(1, true) || iePickHead(0, false);
   if(hit){ header = hit.h; head = hit.probe; }
-  if(!header && header !== 0){
-    toast('No Asset No / Asset Name column found in that sheet');
-    return;
-  }
+  if(!header && header !== 0) return { err: 'No Asset No / Asset Name column found in that sheet' };
 
   /* a sheet made by hand keeps an example row in row 2 — only row 1 labels the
      columns — so the assets start on row 3. A file this app exported says so in
@@ -15723,18 +15723,7 @@ async function ieBulkRun(file){
   }
   var top = own ? header + 1 : Math.max(header + 1, 2);
 
-  /* the register, keyed by number and by name — a row that matches either is ignored */
-  var have = {}, haveName = {};
-  ASSETS.forEach(function(a){
-    have[anKey(a.no)] = 1;
-    if(a.name) haveName[anKey(a.name)] = 1;
-  });
-  if(typeof ASSET_ROWS !== 'undefined')
-    ASSET_ROWS.forEach(function(x){
-      if(x && x.real){ have[anKey(x.no)] = 1; if(x.name) haveName[anKey(x.name)] = 1; }
-    });
-  var added = 0, skipped = 0, dupes = 0, firstSkip = '';
-
+  var rows = [], skipped = 0, dupes = 0, firstSkip = '', seenNo = {}, seenName = {};
   for(var r = top; r < table.length; r++){
     var row = table[r], v = {};
     if(!row || !row.some(function(c){ return String(c || '').trim(); })) continue;
@@ -15758,28 +15747,204 @@ async function ieBulkRun(file){
       continue;
     }
 
-    /* already in the list, by number or by name → ignored */
-    if(have[anKey(v.no)] || (v.name && haveName[anKey(v.name)])){ dupes++; continue; }
+    var kn = anKey(v.no), nm = v.name ? anKey(v.name) : '';
+    if(seenNo[kn] || (nm && seenName[nm])){ dupes++; continue; }
+    seenNo[kn] = 1;
+    if(nm) seenName[nm] = 1;
+    v.__row = r + 1;
+    rows.push(v);
+  }
+  return { rows:rows, skipped:skipped, dupes:dupes, firstSkip:firstSkip };
+}
 
+/* ---------------- Import → Add Asset In Bulk ---------------- */
+async function ieBulkRun(file){
+  var p = await ieParseFile(file);
+  if(p.err){ toast(p.err); return; }
+
+  /* the register, keyed by number and by name — a row that matches either is ignored */
+  var have = {}, haveName = {};
+  ASSETS.forEach(function(a){
+    have[anKey(a.no)] = 1;
+    if(a.name) haveName[anKey(a.name)] = 1;
+  });
+  if(typeof ASSET_ROWS !== 'undefined')
+    ASSET_ROWS.forEach(function(x){
+      if(x && x.real){ have[anKey(x.no)] = 1; if(x.name) haveName[anKey(x.name)] = 1; }
+    });
+
+  var added = 0, dupes = p.dupes;
+  p.rows.forEach(function(v){
+    if(have[anKey(v.no)] || (v.name && haveName[anKey(v.name)])){ dupes++; return; }
     ieAddAsset(v);
     have[anKey(v.no)] = 1;
     if(v.name) haveName[anKey(v.name)] = 1;
     added++;
-  }
+  });
 
-  /* one save, then a redraw so the new assets are at the top of the list */
+  ieAfterWrite();
+  var msg = added + ' asset(s) added';
+  if(dupes) msg += ' · ' + dupes + ' already existed';
+  if(p.skipped) msg += ' · ' + p.skipped + ' row(s) skipped';
+  if(!added && !dupes && !p.skipped) msg = 'No row in that sheet could be read';
+  toast(msg + (p.firstSkip ? ' (' + p.firstSkip + ')' : ''));
+}
+
+/* one save, then a redraw so the list shows what just happened */
+function ieAfterWrite(){
   try { if(typeof storeSave === 'function') storeSave(); } catch(e){}
   try {
     if(typeof ALV !== 'undefined'){ ALV.page = 1; }
     if(typeof renderKeepScroll === 'function') renderKeepScroll(); else render();
   } catch(e){}
-
-  var msg = added + ' asset(s) added';
-  if(dupes) msg += ' · ' + dupes + ' already existed';
-  if(skipped) msg += ' · ' + skipped + ' row(s) skipped';
-  if(!added && !dupes && !skipped) msg = 'No row in that sheet could be read';
-  toast(msg + (firstSkip ? ' (' + firstSkip + ')' : ''));
 }
+
+/* ---------------- Import → Replace Asset List ---------------- */
+/* an asset that is already in the list (same Asset No) takes the values from the sheet;
+   an asset that is not in the sheet any more is taken off the list. Work orders, PM
+   schedules and logs keep their own copy of the number, so nothing else is rewritten. */
+function ieUpdateAsset(cur, v){
+  var next = {}, seen = {}, prev = (typeof ASSET_META !== 'undefined' && ASSET_META[cur.no]) || {};
+  AN_META_KEYS.forEach(function(k){
+    if(v[k] !== undefined){ seen[k] = 1; next[k] = String(v[k] == null ? '' : v[k]).trim(); }
+    else next[k] = prev[k] || '';
+  });
+  anMetaSave(cur.no, next);
+  cur.name = v.name;
+  cur.site = v.site; cur.loc = v.loc; cur.sec = v.sec; cur.group = v.grp;
+  if(next.atype) cur.type = next.atype;
+  cur.make   = next.mfr    || cur.make   || '—';
+  cur.model  = next.model  || cur.model  || '—';
+  cur.serial = next.serial || cur.serial || '—';
+  if(next.acq) cur.acq = next.acq;
+  if(typeof ASSET_ROWS !== 'undefined'){
+    ASSET_ROWS.forEach(function(r){
+      if(anKey(r.no) !== anKey(cur.no)) return;
+      r.name = cur.name; r.sec = cur.sec; r.loc = cur.loc; r.site = cur.site; r.grp = cur.group;
+      r.upd = alToday(); r.updAt = alNow().at;
+    });
+  }
+  ieCommitSettings(alSiteName(cur.site), cur.loc, cur.sec, cur.group);
+  alogAdd(cur.no, 'Asset replaced from the imported list: ' + cur.name);
+}
+function ieRemoveAsset(no){
+  var key = anKey(no), i, j;
+  for(i = ASSETS.length - 1; i >= 0; i--) if(anKey(ASSETS[i].no) === key) ASSETS.splice(i, 1);
+  if(typeof ASSET_ROWS !== 'undefined')
+    for(j = ASSET_ROWS.length - 1; j >= 0; j--) if(anKey(ASSET_ROWS[j].no) === key) ASSET_ROWS.splice(j, 1);
+  try { if(typeof ASSET_META !== 'undefined') delete ASSET_META[no]; } catch(e){}
+  try { if(typeof ASSET_LOGS !== 'undefined') delete ASSET_LOGS[no]; } catch(e){}
+}
+async function ieReplaceRun(file){
+  var p = await ieParseFile(file);
+  if(p.err){ toast(p.err); return; }
+  if(!p.rows.length){
+    toast('No usable asset row in that sheet — the list was left alone' + (p.firstSkip ? ' (' + p.firstSkip + ')' : ''));
+    return;
+  }
+
+  var incoming = {}, updated = 0, added = 0;
+  p.rows.forEach(function(v){
+    var key = anKey(v.no);
+    incoming[key] = 1;
+    var cur = ASSETS.filter(function(a){ return anKey(a.no) === key; })[0];
+    if(cur){ ieUpdateAsset(cur, v); updated++; }
+    else { ieAddAsset(v); added++; }
+  });
+
+  var removed = 0;
+  ASSETS.slice().forEach(function(a){
+    if(!incoming[anKey(a.no)]){ ieRemoveAsset(a.no); removed++; }
+  });
+
+  ieAfterWrite();
+  var msg = 'Asset list replaced — ' + updated + ' updated · ' + added + ' added · ' + removed + ' removed';
+  if(p.skipped) msg += ' · ' + p.skipped + ' row(s) skipped';
+  toast(msg + (p.firstSkip ? ' (' + p.firstSkip + ')' : ''));
+}
+/* ============================================================
+   Assets > List: Import → Replace Asset List
+
+   Picking the entry opens the same kind of file picker as Add Asset In Bulk. Once a
+   file is chosen the sheet is NOT read yet: a confirmation dialog in the middle of the
+   screen asks first, because replacing the list can pull the asset out from under work
+   orders, PM schedules and logs that name it.
+
+   After confirming, the sheet is read exactly like the bulk import (row 3, column B,
+   the six mandatory values, no quotes or brackets). Then:
+
+     · an Asset No that is already in the list  → that asset takes the sheet's values
+     · an Asset No that is not in the list       → a new asset is created
+     · an asset the sheet does not mention       → it is removed from the list
+
+   Nothing else is rewritten: work orders keep their own copy of the asset number.
+   ============================================================ */
+
+/* ---------------- the file picker ---------------- */
+function ieReplacePick(){
+  var inp = document.getElementById('ieReplaceFile');
+  if(!inp){
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'ieReplaceFile';
+    inp.accept = '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12';
+    inp.style.display = 'none';
+    inp.addEventListener('change', function(){
+      var f = inp.files && inp.files[0];
+      inp.value = '';
+      if(!f) return;
+      IER.file = f;
+      ieReplaceAsk();
+    });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+
+/* ---------------- the confirmation, in the middle of the screen ---------------- */
+var IER = { file:null };
+function ieReplaceAsk(){
+  ieReplaceClose();
+  var name = IER.file ? String(IER.file.name || '') : '';
+  var html = '<div class="ex-modal" id="ierModal">'
+    + '<div class="ex-veil" data-act="ier-cancel"></div>'
+    + '<div class="ex-dialog ier-dialog" role="dialog" aria-modal="true" aria-labelledby="ierTitle">'
+    + '<div class="ex-head"><h3 id="ierTitle">Replace the asset list?</h3>'
+    + '<button type="button" class="ex-close" data-act="ier-cancel" aria-label="Close">' + icon('x', 'i') + '</button></div>'
+    + '<div class="ex-body">'
+    + '<div class="ier-file">' + icon('file', 'i') + '<span>' + esc(name) + '</span></div>'
+    + '<p class="ier-warn">The list is rebuilt from this sheet. Assets whose <b>Asset No</b> is already in the list are '
+    + 'updated from it, new numbers are added, and <b>every asset the sheet does not mention is removed</b>.</p>'
+    + '<p class="ier-note">Work orders, PM schedules and logs that name a removed asset keep their numbers, but the '
+    + 'asset behind them will no longer exist. This cannot be undone.</p>'
+    + '<div class="ier-actions">'
+    + '<button type="button" class="btn" data-act="ier-cancel">Cancel</button>'
+    + '<button type="button" class="btn btn-bad" data-act="ier-go">Yes, replace the list</button>'
+    + '</div></div></div></div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+function ieReplaceClose(){
+  var m = document.getElementById('ierModal');
+  if(m && m.parentNode) m.parentNode.removeChild(m);
+}
+function ieReplaceGo(){
+  var f = IER.file;
+  ieReplaceClose();
+  if(!f){ toast('Pick an Excel sheet (.xlsx)'); return; }
+  toast('Reading ' + f.name + ' …');
+  ieReplaceRun(f);
+}
+function handleIerAct(el){
+  switch(el.dataset.act){
+    case 'ier-cancel': ieReplaceClose(); break;
+    case 'ier-go': ieReplaceGo(); break;
+    default: break;
+  }
+}
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Escape' && e.keyCode !== 27) return;
+  if(document.getElementById('ierModal')) ieReplaceClose();
+});
 /* ============================================================
    Assets > List: Import / Export menu
 

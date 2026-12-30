@@ -1,6 +1,7 @@
     case 'al-ie-pick': {
       IEV.open = false; repaintIe();
       if(el.dataset.k === 'excel') exOpen();
+      else if(el.dataset.k === 'replace') ieReplacePick();
       else if(el.dataset.k === 'add') ieBulkPick();
       break;
     }
