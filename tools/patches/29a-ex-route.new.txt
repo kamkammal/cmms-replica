@@ -1,0 +1,2 @@
+      else if(act.indexOf('al-')===0) handleAlAct(el);
+      else if(act.indexOf('ex-')===0) handleExAct(el);

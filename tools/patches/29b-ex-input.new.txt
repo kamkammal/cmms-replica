@@ -1,0 +1,5 @@
+  if(e.target.dataset.exQ!==undefined){
+    exSearch(e.target.dataset.exQ, e.target.value);
+    return;
+  }
+  if(e.target.dataset.tkQ!==undefined){

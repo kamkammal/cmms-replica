@@ -346,6 +346,29 @@ It is state-driven (`IEV.open`) and repaints only its own wrapper, so opening it
 disturbs the list, a search or a selection; clicks outside and Escape close it.
 Patches: `28a-ie-button`, `28b-ie-state`, `28c-ie-cases`, `28z-assets-io.js.txt`.
 
+## Assets > List: Export → All Assets (Excel)
+
+The Export entry opens a filter sheet titled **Export** (the asset Filter sheet's shape,
+with the asset-name box swapped for a status pair):
+
+| field | kind | values |
+| --- | --- | --- |
+| System Sites | single select, searchable | Settings > System Sites (`GS_SITES`) |
+| Asset Location | multi select, searchable | Settings > Assets > Location & Section, filtered by the site |
+| Asset Section | multi select, searchable | the sections of those location rows |
+| Status | Active / Inactive pills | nothing picked by default |
+
+- Choosing a site re-filters Location/Section and clears whatever they held.
+- Choosing a Location or Section fills the site when it is still blank.
+- Export filters the asset list by whatever is filled in (all blank = every asset),
+  writes a real `.xlsx`, then closes the sheet.
+
+The workbook is built in the browser — a stored zip around the six SpreadsheetML parts
+(`tools/patches/29z-assets-export.js.txt`) — so there is no dependency and the CSP stays
+`script-src 'self'`. One sheet, `Assets`, frozen header row, autofilter, every asset
+detail in its own column (core columns always, the optional detail columns when any
+exported row has them). The two **Import** entries still only close the menu.
+
 ## Notes on the original plugin
 
 Found while porting; none of it changes behaviour, all of it is worth knowing:

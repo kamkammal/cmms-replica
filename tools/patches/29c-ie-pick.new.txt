@@ -1,0 +1,5 @@
+    case 'al-ie-pick': {
+      IEV.open = false; repaintIe();
+      if(el.dataset.k === 'excel') exOpen();
+      break;
+    }

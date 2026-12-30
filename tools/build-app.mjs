@@ -217,6 +217,12 @@ replacePair('Task types: the usage column reads the new count', '27a-tt-usage');
 replacePair('Assets list: Import / Export menu state', '28b-ie-state');
 replacePair('Assets list: Import / Export dropdown replaces the disabled button', '28a-ie-button');
 replacePair('Assets list: Import / Export menu actions', '28c-ie-cases');
+
+/* ---- 29. Assets > List: Export filters the list and writes a real .xlsx ---- */
+replacePair('Assets export: route the export actions', '29a-ex-route');
+replacePair('Assets export: the sheet search boxes', '29b-ex-input');
+replacePair('Assets export: Export opens the sheet', '29c-ie-pick');
+js = js + patch('29z-assets-export.js.txt');
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */
