@@ -2503,3 +2503,8 @@ html, body {
 .ex-box > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-chips { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; scrollbar-width: none; }
 .ex-chips::-webkit-scrollbar { display: none; }
+
+/* ---- Assets > List: the "Filtered Values" strip sits straight inside the card, so it
+   takes the same 16px inset the toolbar and the search row above it use — without this it
+   hugged the card's left edge and looked mis-aligned next to the pills ---- */
+#alWrap .pm-fv{padding:0 16px 10px}
