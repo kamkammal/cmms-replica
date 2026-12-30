@@ -1,0 +1,3 @@
+function alBulkTarget(){
+  const view = ALV.tab;
+  if(!view || view === 'all') return '';

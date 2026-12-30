@@ -1,0 +1,6 @@
+  /* Filter dialog: the site is the same value the List menu sets, and the location /
+     section are multi-picks kept in ALV.flt */
+  if(ALV.flt){
+    if(ALV.flt.locs && ALV.flt.locs.length) rows = rows.filter(r=>ALV.flt.locs.indexOf(r.loc) >= 0);
+    if(ALV.flt.secs && ALV.flt.secs.length) rows = rows.filter(r=>ALV.flt.secs.indexOf(r.sec) >= 0);
+  }

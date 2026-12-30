@@ -1,0 +1,6 @@
+  const a = ALV.adv;
+  if(a){
+    if(a.site) rows = rows.filter(r=>r.site===a.site);
+    if(a.grp)  rows = rows.filter(r=>r.grp===a.grp);
+    if(a.status) rows = rows.filter(r=>r.st===a.status);
+  }

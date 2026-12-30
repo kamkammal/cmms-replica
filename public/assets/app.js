@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 110
+   Patches applied: 124
    · cloud layer
    · server auth
    · sign-in note
@@ -77,6 +77,20 @@
    · Assets export: the sheet search boxes
    · Assets export: Export opens the sheet
    · Assets bulk import: Import -> Add Asset In Bulk opens the picker
+   · Filter dialog: Assets > List opens it
+   · Filter dialog: Assets > List applies it
+   · Filter dialog: Assets > List filters on location and section
+   · Filter dialog: Assets bulk status follows the pills
+   · Filter dialog: Assets Filter button shows the dot
+   · Filter dialog: the register keeps its filter box
+   · Filter dialog: Preventive > List opens it
+   · Filter dialog: Preventive > List applies it
+   · Filter dialog: Preventive rows accept multi-picks
+   · Filter dialog: Preventive chips show every pick
+   · Filter dialog: Corrective > List opens it
+   · Filter dialog: Corrective rows accept multi-picks
+   · Filter dialog: Corrective chips show every pick
+   · Filter dialog: Corrective applies it
    · Asset links: dashboard search result
    · Asset links: work order detail dash
    · Asset links: PM warning line
@@ -1526,11 +1540,11 @@ function pmBase(){
   let rows = pmTabRows();
   const a = PMV.adv;
   if(a){
-    if(a.site) rows = rows.filter(r=>r.site===a.site);
-    if(a.loc)  rows = rows.filter(r=>r.loc===a.loc);
-    if(a.sec)  rows = rows.filter(r=>r.sec===a.sec);
-    if(a.grp)  rows = rows.filter(r=>r.grp===a.grp);
-    if(a.sched)rows = rows.filter(r=>r.sched===a.sched);
+    if(a.site) rows = rows.filter(r=>flHit(r.site, a.site));
+    if(a.loc)  rows = rows.filter(r=>flHit(r.loc, a.loc));
+    if(a.sec)  rows = rows.filter(r=>flHit(r.sec, a.sec));
+    if(a.grp)  rows = rows.filter(r=>flHit(r.grp, a.grp));
+    if(a.sched)rows = rows.filter(r=>flHit(r.sched, a.sched));
     if(a.from) rows = rows.filter(r=>r.plan>=a.from);
     if(a.to)   rows = rows.filter(r=>r.plan<=a.to);
   }
@@ -1641,11 +1655,11 @@ function pmChips(){
   const out = [];
   const a = PMV.adv;
   if(a){
-    if(a.site)  out.push(['site','System Sites',a.site]);
-    if(a.loc)   out.push(['loc','Asset Location',a.loc]);
-    if(a.sec)   out.push(['sec','Asset Section',a.sec]);
-    if(a.grp)   out.push(['grp','Asset',a.grp]);
-    if(a.sched) out.push(['sched','Schedule Type',a.sched]);
+    if(flTxt(a.site))  out.push(['site','System Sites',alSiteName(a.site)]);
+    if(flTxt(a.loc))   out.push(['loc','Asset Location',flTxt(a.loc)]);
+    if(flTxt(a.sec))   out.push(['sec','Asset Section',flTxt(a.sec)]);
+    if(flTxt(a.grp))   out.push(['grp','Asset',flTxt(a.grp)]);
+    if(flTxt(a.sched)) out.push(['sched','Schedule Type',flTxt(a.sched)]);
     if(a.from || a.to) out.push(['range','Date Range',(a.from?pmShort(a.from):'…')+' - '+(a.to?pmShort(a.to):'…')]);
   }
   if(PMV.status!=='all') out.push(['status','Status',pmStatusLabel(PMV.status)]);
@@ -1744,42 +1758,8 @@ function pmPageHtml(){
 function refreshPmPage(){ const h = document.getElementById('pmPage'); if(h) h.innerHTML = pmPageHtml(); }
 function refreshPmReg(){ const h = document.getElementById('pmReg'); if(h) h.innerHTML = pmRegTable(); }
 
-function pmOpenFilter(){
-  const a = PMV.adv || {};
-  const sel = (id, list, val, ph) => `<select class="inp" id="${id}"><option value="">${ph}</option>
-      ${list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  const siteOpts = PM_SITES.map(x=>x==='JC'?'Johnson Control':x);
-  openSheet('Filter', `<div class="form-grid gs-grid2">
-      <div><label class="gs-lab">System Sites :</label>${sel('pmFSite', siteOpts, a.site==='JC'?'Johnson Control':a.site, 'All system sites')}</div>
-      <div><label class="gs-lab">Asset Location :</label>${sel('pmFLoc', PM_LOCS, a.loc, 'Select Location')}</div>
-      <div><label class="gs-lab">Asset Section :</label>${sel('pmFSec', PM_SECS, a.sec, 'Select Section')}</div>
-      <div><label class="gs-lab">Asset :</label>${sel('pmFGrp', PM_GRPS, a.grp, 'Select Assets')}</div>
-      <div class="full"><label class="gs-lab">Filter by</label>
-        <select class="inp" id="pmFBy">${['Planned Date','Schedule Type'].map(x=>`<option ${x===(a.by||'Planned Date')?'selected':''}>${x}</option>`).join('')}</select></div>
-      <div class="full"><label class="gs-lab">Date Range :</label>
-        <div style="display:flex;align-items:center;gap:7px">
-          <input class="inp" id="pmFFrom" type="date" value="${esc(a.from||'')}" placeholder="dd/mm/yyyy">
-          <span class="muted">-</span>
-          <input class="inp" id="pmFTo" type="date" value="${esc(a.to||'')}" placeholder="dd/mm/yyyy"></div></div>
-      <div class="full"><label class="gs-lab">Schedule Type :</label>${sel('pmFSched', PM_SCHEDS, a.sched, 'Any schedule type')}</div>
-    </div>
-    <div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view all</div>
-    <div style="margin-top:16px">
-      <button class="btn btn-primary" style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="pm-apply-filter">View Filter</button>
-    </div>`, true);
-}
-function pmApplyFilter(){
-  const g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-  const adv = {
-    site: g('pmFSite')==='Johnson Control' ? 'JC' : g('pmFSite'),
-    loc: g('pmFLoc'), sec: g('pmFSec'), grp: g('pmFGrp'), sched: g('pmFSched'),
-    by: g('pmFBy'), from: g('pmFFrom'), to: g('pmFTo')
-  };
-  PMV.adv = Object.keys(adv).some(k=>k!=='by' && adv[k]) ? adv : null;
-  PMV.page = 1;
-  closeSheet(); refreshPmPage();
-  toast(PMV.adv ? 'Filter applied' : 'No filter values — showing everything');
-}
+function pmOpenFilter(){ flOpen('pm'); }
+function pmApplyFilter(){ flApply(); }
 function handlePmAct(el){
   const act = el.dataset.act;
   switch(act){
@@ -5884,10 +5864,10 @@ function cmFiltered(){
   });
   const adv = CMV.adv;
   if(adv){
-    if(adv.site) rows = rows.filter(w=>siteOf(w.site).name === adv.site);
-    if(adv.loc) rows = rows.filter(w=>assetOf(w.asset).loc === adv.loc);
-    if(adv.sec) rows = rows.filter(w=>assetOf(w.asset).sec === adv.sec);
-    if(adv.asset) rows = rows.filter(w=>assetOf(w.asset).name === adv.asset);
+    if(adv.site) rows = rows.filter(w=>flHit(w.site, adv.site));
+    if(adv.loc) rows = rows.filter(w=>flHit(assetOf(w.asset).loc, adv.loc));
+    if(adv.sec) rows = rows.filter(w=>flHit(assetOf(w.asset).sec, adv.sec));
+    if(adv.asset) rows = rows.filter(w=>flHit(assetOf(w.asset).name, adv.asset));
     if(adv.from) rows = rows.filter(w=>(w.breakdown || '') >= adv.from);
     if(adv.to) rows = rows.filter(w=>(w.breakdown || '') <= adv.to);
   }
@@ -5949,10 +5929,10 @@ function cmMenuHtml(){
 function cmChips(){
   const out = [], a = CMV.adv;
   if(a){
-    if(a.site) out.push(['site','System Sites',a.site]);
-    if(a.loc) out.push(['loc','Asset Location',a.loc]);
-    if(a.sec) out.push(['sec','Asset Section',a.sec]);
-    if(a.asset) out.push(['asset','Asset',a.asset]);
+    if(flTxt(a.site)) out.push(['site','System Sites',alSiteName(a.site)]);
+    if(flTxt(a.loc)) out.push(['loc','Asset Location',flTxt(a.loc)]);
+    if(flTxt(a.sec)) out.push(['sec','Asset Section',flTxt(a.sec)]);
+    if(flTxt(a.asset)) out.push(['asset','Asset',flTxt(a.asset)]);
     if(a.from || a.to) out.push(['range','Event Date',(a.from?pmShort(a.from):'…')+' - '+(a.to?pmShort(a.to):'…')]);
   }
   if(CMV.status !== 'all'){
@@ -6048,30 +6028,7 @@ function cmPageHtml(){
 }
 function refreshCmPage(){ const h = document.getElementById('cmPage'); if(h) h.innerHTML = cmPageHtml(); }
 function refreshCmReg(){ const h = document.getElementById('cmReg'); if(h) h.innerHTML = cmRegTable(); }
-function cmOpenFilter(){
-  const a = CMV.adv || {};
-  const sel = (id, list, val, ph) => `<select class="inp" id="${id}"><option value="">${ph}</option>
-      ${list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  const siteNames = Array.from(new Set(cmAll().map(w=>siteOf(w.site).name)));
-  const locs = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).loc).filter(Boolean))).sort();
-  const secs = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).sec).filter(Boolean))).sort();
-  const assets = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).name).filter(Boolean))).sort();
-  openSheet('Filter', `<div class="form-grid gs-grid2">
-      <div><label class="gs-lab">System Sites :</label>${sel('cmFSite', siteNames, a.site, 'All system sites')}</div>
-      <div><label class="gs-lab">Asset Location :</label>${sel('cmFLoc', locs, a.loc, 'Select Location')}</div>
-      <div><label class="gs-lab">Asset Section :</label>${sel('cmFSec', secs, a.sec, 'Select Section')}</div>
-      <div><label class="gs-lab">Asset :</label>${sel('cmFAsset', assets, a.asset, 'Select Asset')}</div>
-      <div class="full"><label class="gs-lab">Event Date :</label>
-        <div style="display:flex;align-items:center;gap:7px">
-          <input class="inp" id="cmFFrom" type="date" value="${esc(a.from||'')}" placeholder="dd/mm/yyyy">
-          <span class="muted">-</span>
-          <input class="inp" id="cmFTo" type="date" value="${esc(a.to||'')}" placeholder="dd/mm/yyyy"></div></div>
-    </div>
-    <div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view all</div>
-    <div style="margin-top:16px">
-      <button class="btn btn-primary" style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="cm-apply-filter">View Filter</button>
-    </div>`, true);
-}
+function cmOpenFilter(){ flOpen('cm'); }
 /* ================= Corrective — Report (image-148) ================= */
 const CM_FLOW = [['alert','ATTEND'],['wrench','ACTION'],['shield','VERIFY'],['check','CONFIRM'],['clip','ACKNOWLEDGED']];
 function cmFlowIdx(st){
@@ -7772,7 +7729,8 @@ function alFindAsset(no){
           fn:'—', fc:'', tpl:''};
 }
 
-const ALV = {tab:'all', sort:'', site:'', field:'Asset Name', q:'', page:1, size:16, menu:false, adv:null, sel:new Set()};
+const ALV = {tab:'all', sort:'', site:'', field:'Asset Name', q:'', page:1, size:16, menu:false, adv:null,
+             flt:null, sel:new Set()};
 /* Import / Export menu on Assets > List: open state only, the three entries do nothing yet */
 const IEV = {open:false};
 function alRows(){
@@ -7784,11 +7742,11 @@ function alRows(){
   if(ALV.sort==='asc')  rows = rows.slice().sort((a,b)=> a.upd > b.upd ? 1 : a.upd < b.upd ? -1 : 0);
   if(ALV.site===AL_OTHER) rows = rows.filter(r=>!r.site);
   else if(ALV.site) rows = rows.filter(r=>r.site===ALV.site);
-  const a = ALV.adv;
-  if(a){
-    if(a.site) rows = rows.filter(r=>r.site===a.site);
-    if(a.grp)  rows = rows.filter(r=>r.grp===a.grp);
-    if(a.status) rows = rows.filter(r=>r.st===a.status);
+  /* Filter dialog: the site is the same value the List menu sets, and the location /
+     section are multi-picks kept in ALV.flt */
+  if(ALV.flt){
+    if(ALV.flt.locs && ALV.flt.locs.length) rows = rows.filter(r=>ALV.flt.locs.indexOf(r.loc) >= 0);
+    if(ALV.flt.secs && ALV.flt.secs.length) rows = rows.filter(r=>ALV.flt.secs.indexOf(r.sec) >= 0);
   }
   const q = (ALV.q||'').trim().toLowerCase();
   if(q){
@@ -7866,12 +7824,8 @@ function alTableHtml(){
 }
 /* the All list has no bulk status button — the Active / Inactive views do */
 function alBulkTarget(){
-  let view = ALV.tab;
-  if(view === 'all'){
-    const st = (ALV.adv && ALV.adv.status) || '';
-    view = st === 'ACTIVE' ? 'active' : st === 'INACTIVE' ? 'inactive' : '';
-  }
-  if(!view) return '';
+  const view = ALV.tab;
+  if(!view || view === 'all') return '';
   return view === 'inactive' ? 'Active' : 'In-Active';      /* flip towards the other list */
 }
 function alBulkHtml(){
@@ -7898,7 +7852,7 @@ function alPageBody(){
         </div>
       </div>
       <div class="al-right">
-        <button class="btn btn-sm" data-act="al-filter">${icon('filter','i')}Filter</button>
+        <button class="btn btn-sm${alFilterOn()?' pm-filter has':''}" data-act="al-filter">${icon('filter','i')}Filter${alFilterOn()?'<span class="pm-fdot"></span>':''}</button>
         <button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
         ${ieWrapHtml()}
       </div>
@@ -7937,28 +7891,8 @@ function alSyncBulk(){
   }
 }
 function refreshAlTable(){ const t = document.getElementById('alTable'); if(t) t.innerHTML = alTableHtml(); }
-function alOpenFilter(){
-  const a = ALV.adv || {};
-  const sel = (id, list, val, ph) => `<select class="inp" id="${id}"><option value="">${ph}</option>
-      ${list.map(([v,l])=>`<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
-  openSheet('Filter', `<div class="form-grid gs-grid2">
-      <div><label class="gs-lab">System Sites :</label>
-        ${sel('alFSite', [['','N/A']].concat(['HQ','SUNWAY','KLCC','PHKL','JC'].map(c=>[c, alSiteName(c)])), a.site, 'All system sites')}</div>
-      <div><label class="gs-lab">Asset Group :</label>
-        ${sel('alFGrp', AL_GROUPS.map(g=>[g,g]), a.grp, 'All asset groups')}</div>
-      <div class="full"><label class="gs-lab">Status :</label>
-        ${sel('alFStatus', [['ACTIVE','Active'],['INACTIVE','Inactive']], a.status, 'Any status')}</div>
-    </div>
-    <div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view all</div>
-    <div style="margin-top:16px"><button class="btn btn-primary" style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="al-apply">View Filter</button></div>`, true);
-}
-function alApplyFilter(){
-  const g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-  const adv = {site:g('alFSite'), grp:g('alFGrp'), status:g('alFStatus')};
-  ALV.adv = Object.keys(adv).some(k=>adv[k]) ? adv : null;
-  ALV.page = 1; ALV.sel.clear(); closeSheet(); refreshAl();
-  toast(ALV.adv ? 'Filter applied' : 'No filter values — showing everything');
-}
+function alOpenFilter(){ flOpen('assets'); }
+function alApplyFilter(){ flApply(); }
 function handleAlAct(el){
   const act = el.dataset.act;
   switch(act){
@@ -12553,16 +12487,7 @@ async function handleActionCore(el){
       toast('Work order ' + n + ' cancelled');
       break;
     }
-    case 'cm-apply-filter': {
-      const g = id => { const e2 = document.getElementById(id); return e2 ? e2.value : ''; };
-      const adv = {site:g('cmFSite'), loc:g('cmFLoc'), sec:g('cmFSec'), asset:g('cmFAsset'),
-                   from:g('cmFFrom'), to:g('cmFTo')};
-      CMV.adv = Object.keys(adv).some(k=>adv[k]) ? adv : null;
-      CMV.page = 1;
-      closeSheet();
-      refreshCmPage();
-      break;
-    }
+    case 'cm-apply-filter': { flApply(); break; }
     case 'cm-chip': {
       const k = el.dataset.k;
       if(k === 'status' || k === 'sla'){ CMV.status = 'all'; }
@@ -15134,12 +15059,13 @@ function exRepaint(k){
 function exFit(k){
   var f = document.querySelector('[data-exf="' + k + '"]');
   if(!f) return;
-  var pop = f.querySelector('.ex-pop'), go = document.querySelector('#exModal [data-act="ex-go"]');
-  if(!pop || !go) return;
-  pop.style.maxHeight = '';
+  var pop = f.querySelector('.ex-pop'), inner = f.querySelector('.ex-pop-in');
+  var go = document.querySelector('#exModal [data-act="ex-go"]');
+  if(!pop || !inner || !go) return;
+  inner.style.maxHeight = '';
   var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
   var room = Math.floor(gb.top - 10 - pb.top);
-  if(room > 0 && pop.scrollHeight > room) pop.style.maxHeight = room + 'px';
+  if(room > 0 && pop.scrollHeight > room) inner.style.maxHeight = room + 'px';
 }
 function exRepaintAll(){ ['site', 'loc', 'sec'].forEach(exRepaint); }
 function exSearch(k, v){
@@ -15967,6 +15893,333 @@ document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' && e.keyCode !== 27) return;
   if(document.getElementById('ierModal')) ieReplaceClose();
 });
+/* ================= Filter — one centred dialog for the three lists ================= */
+/* Assets > List, Preventive > List and Corrective > List all open the same dialog:
+   title "Filter", button "Apply Filter", drawn with the Export sheet's widgets — a
+   searchable single select for the site, multi selects whose chips sit inside the box
+   for the location, the section and the asset, plus the fields that list already needs
+   (Filter by + Schedule Type + Planned Date range on Preventive, Event Date on
+   Corrective). Nothing is filtered until Apply Filter is pressed; Cancel, the backdrop
+   and Escape leave the list exactly as it was.
+
+   The Asset list is special in one way: its Status pills (All / Active / Inactive above
+   the list) and this dialog's Status row are the SAME value — choosing Active here
+   selects the Active pill behind the dialog, and pressing that pill fills this row. */
+
+const FL_NA = 'N/A (no site)';
+const FLV = { target:'', open:'', q:{} };
+const FL = { site:'', locs:[], secs:[], assets:[], sched:'', by:'', from:'', to:'', st:'' };
+
+/* the Filter button on Assets > List carries the dot while the dialog holds anything */
+function alFilterOn(){
+  if(!ALV) return false;
+  if(ALV.site) return true;
+  if(ALV.flt && ((ALV.flt.locs && ALV.flt.locs.length) || (ALV.flt.secs && ALV.flt.secs.length))) return true;
+  return ALV.tab === 'active' || ALV.tab === 'inactive';
+}
+
+function flReset(target){
+  FLV.target = target; FLV.open = ''; FLV.q = {};
+  FL.site = ''; FL.locs = []; FL.secs = []; FL.assets = [];
+  FL.sched = ''; FL.by = ''; FL.from = ''; FL.to = ''; FL.st = '';
+}
+function flArr(v){ return (v === undefined || v === null || v === '') ? [] : (Array.isArray(v) ? v.slice() : [v]); }
+function flTxt(v){ return Array.isArray(v) ? v.join(', ') : (v === undefined || v === null ? '' : String(v)); }
+function flHit(val, want){
+  if(want === undefined || want === null || want === '') return true;
+  if(Array.isArray(want)) return !want.length || want.indexOf(val) >= 0;
+  return val === want;
+}
+function flFields(){
+  if(FLV.target === 'assets') return ['site','loc','sec','st'];
+  if(FLV.target === 'pm')     return ['site','loc','sec','asset','by','date','sched'];
+  return ['site','loc','sec','asset','date'];
+}
+function flLabel(k){
+  return {site:'System Sites', loc:'Asset Location', sec:'Asset Section', asset:'Asset',
+          sched:'Schedule Type', by:'Filter by'}[k] || k;
+}
+function flMulti(k){ return k === 'loc' || k === 'sec' || k === 'asset'; }
+function flSel(k){
+  return k === 'site'  ? (FL.site ? [FL.site] : [])
+    : k === 'loc'      ? FL.locs.slice()
+    : k === 'sec'      ? FL.secs.slice()
+    : k === 'asset'    ? FL.assets.slice()
+    : k === 'sched'    ? (FL.sched ? [FL.sched] : [])
+    : k === 'by'       ? (FL.by ? [FL.by] : [])
+    : [];
+}
+function flSetSel(k, arr){
+  if(k === 'site')       FL.site = arr[0] || '';
+  else if(k === 'loc')   FL.locs = arr.slice();
+  else if(k === 'sec')   FL.secs = arr.slice();
+  else if(k === 'asset') FL.assets = arr.slice();
+  else if(k === 'sched') FL.sched = arr[0] || '';
+  else if(k === 'by')    FL.by = arr[0] || '';
+}
+/* one record per row of the list this dialog is filtering */
+function flRecs(){
+  if(FLV.target === 'assets')
+    return ASSET_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.name}; });
+  if(FLV.target === 'pm')
+    return PM_ROWS.map(function(r){ return {site:r.site, loc:r.loc, sec:r.sec, asset:r.grp}; });
+  return cmAll().map(function(w){
+    var a = assetOf(w.asset);
+    return {site:w.site, loc:a.loc, sec:a.sec, asset:a.name};
+  });
+}
+function flSiteOpt(){ return FL.site && FL.site !== FL_NA ? { n:FL.site, code:exSiteCodeFor(FL.site) } : null; }
+function flSiteMatch(rowSite, want){
+  if(!want) return true;
+  if(want === FL_NA) return !String(rowSite || '').trim();
+  return exSiteMatches(rowSite, { n:want, code:exSiteCodeFor(want) });
+}
+function flChoices(k){
+  var recs = flRecs();
+  if(k === 'by') return ['Planned Date','Schedule Type'];
+  if(k === 'sched') return (typeof PM_SCHEDS !== 'undefined' ? PM_SCHEDS.slice() : []);
+  if(k === 'site'){
+    var out = [], seen = {}, none = false;
+    recs.forEach(function(r){
+      if(!String(r.site || '').trim()){ none = true; return; }
+      var n = alSiteName(r.site) || String(r.site || '');
+      if(!n || seen[n.toLowerCase()]) return;
+      seen[n.toLowerCase()] = 1; out.push(n);
+    });
+    out.sort(function(a, b){ return a.localeCompare(b); });
+    if(none) out.push(FL_NA);
+    return out;
+  }
+  var opt = flSiteOpt();
+  var rows = recs.filter(function(r){ return !opt || flSiteMatch(r.site, FL.site); });
+  var vals = [], seenV = {};
+  rows.forEach(function(r){
+    var v = String(r[k] || '').trim();
+    if(!v || seenV[v.toLowerCase()]) return;
+    seenV[v.toLowerCase()] = 1; vals.push(v);
+  });
+  vals.sort(function(a, b){ return a.localeCompare(b); });
+  return vals;
+}
+function flListHtml(k){
+  var q = String(FLV.q[k] || '').toLowerCase();
+  var chosen = flSel(k);
+  var list = flChoices(k).filter(function(n){ return !q || n.toLowerCase().indexOf(q) >= 0; });
+  if(!list.length)
+    return '<div class="ex-empty">' + (q ? 'No match for “' + esc(FLV.q[k]) + '”' : 'Nothing to pick here.') + '</div>';
+  return list.map(function(n){
+    var on = chosen.indexOf(n) >= 0;
+    return '<button type="button" class="ex-opt' + (on ? ' on' : '') + '" data-act="fl-pick"'
+      + ' data-k="' + k + '" data-v="' + esc(n) + '">'
+      + '<span class="ex-tick">' + icon('check', 'i') + '</span><span>' + esc(n) + '</span></button>';
+  }).join('');
+}
+function flPlaceholder(k){
+  if(k === 'site')  return 'Select Site';
+  if(k === 'loc')   return 'Select Location';
+  if(k === 'sec')   return 'Select Section';
+  if(k === 'asset') return 'Select Asset';
+  if(k === 'sched') return 'Any schedule type';
+  return 'Any';
+}
+function flFieldHtml(k){
+  var multi = flMulti(k), chosen = flSel(k), open = FLV.open === k, head;
+  if(!chosen.length){
+    head = '<span class="ex-ph">' + flPlaceholder(k) + '</span>';
+  } else if(multi){
+    head = '<span class="ex-chips">' + chosen.map(function(v){
+      return '<span class="ex-chip">' + esc(v) + '<button type="button" class="ex-x" data-act="fl-unpick"'
+        + ' data-k="' + k + '" data-v="' + esc(v) + '" aria-label="Remove ' + esc(v) + '">×</button></span>';
+    }).join('') + '</span>';
+  } else {
+    head = '<span>' + esc(chosen[0]) + '</span>';
+  }
+  return '<div class="ex-ms fl-ms' + (open ? ' open' : '') + '" data-flf="' + k + '">'
+    + '<div class="ex-box" data-act="fl-open" data-k="' + k + '" role="button" tabindex="0"'
+    + ' aria-haspopup="listbox" aria-expanded="' + (open ? 'true' : 'false') + '">'
+    + head + '<span class="ex-caret">' + icon('chev', 'i') + '</span></div>'
+    + '<div class="ex-pop"><div class="ex-pop-in">'
+    + '<input class="inp-mini ex-q" data-fl-q="' + k + '" value="' + esc(FLV.q[k] || '') + '"'
+    + ' placeholder="Search ' + (k === 'asset' ? 'assets' : k === 'sched' ? 'schedule types'
+        : k === 'by' ? 'options' : k === 'site' ? 'system sites' : k === 'loc' ? 'locations' : 'sections') + '…">'
+    + '<div class="ex-list' + (multi ? ' ex-multi' : '') + '">' + flListHtml(k) + '</div>'
+    + (chosen.length ? '<div class="ex-foot"><button type="button" class="ex-clear" data-act="fl-clear" data-k="' + k + '">Clear</button></div>' : '')
+    + '</div></div></div>';
+}
+function flStatusHtml(){
+  function pill(v, label){
+    return '<button type="button" class="ex-pill' + (FL.st === v ? ' on' : '') + '"'
+      + ' data-act="fl-st" data-v="' + v + '">' + label + '</button>';
+  }
+  return '<div class="ex-pills" data-flf="st">' + pill('ACTIVE', 'Active') + pill('INACTIVE', 'Inactive') + '</div>';
+}
+function flDateHtml(){
+  var label = FLV.target === 'pm' ? 'Planned Date Range' : 'Event Date Range';
+  return '<div data-flf="date"><label class="gs-lab">' + label + ' :</label>'
+    + '<div style="display:flex;align-items:center;gap:7px">'
+    + '<input class="inp" data-fl-from type="date" value="' + esc(FL.from) + '">'
+    + '<span class="muted">-</span>'
+    + '<input class="inp" data-fl-to type="date" value="' + esc(FL.to) + '"></div></div>';
+}
+function flModalHtml(){
+  var body = flFields().map(function(k){
+    if(k === 'st')   return '<div class="full"><label class="gs-lab">Status :</label>' + flStatusHtml() + '</div>';
+    if(k === 'date') return '<div class="full">' + flDateHtml() + '</div>';
+    return '<div class="full"><label class="gs-lab">' + flLabel(k) + ' :</label>' + flFieldHtml(k) + '</div>';
+  }).join('');
+  return '<div class="ex-modal" id="flModal">'
+    + '<div class="ex-veil" data-act="fl-close"></div>'
+    + '<div class="ex-dialog" role="dialog" aria-modal="true" aria-labelledby="flTitle">'
+    + '<div class="ex-head"><h3 id="flTitle">Filter</h3>'
+    + '<button type="button" class="ex-close" data-act="fl-close" aria-label="Close">' + icon('x', 'i') + '</button></div>'
+    + '<div class="ex-body"><div class="form-grid">' + body + '</div>'
+    + '<div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view every row</div>'
+    + '<div class="ex-actions" style="margin-top:16px"><button type="button" class="btn btn-primary"'
+    + ' style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82"'
+    + ' data-act="fl-go">Apply Filter</button></div>'
+    + '</div></div></div>';
+}
+/* the dialog opens on the filter the list is already using */
+function flOpen(target){
+  flReset(target);
+  if(target === 'assets'){
+    FL.site = !ALV.site ? '' : (ALV.site === AL_OTHER ? FL_NA : (alSiteName(ALV.site) || ALV.site));
+    if(ALV.flt){ FL.locs = flArr(ALV.flt.locs); FL.secs = flArr(ALV.flt.secs); }
+    FL.st = ALV.tab === 'active' ? 'ACTIVE' : ALV.tab === 'inactive' ? 'INACTIVE' : '';
+  } else {
+    var a = (target === 'pm' ? PMV.adv : CMV.adv) || {};
+    FL.site = a.site ? (alSiteName(a.site) || a.site) : '';
+    FL.locs = flArr(a.loc); FL.secs = flArr(a.sec);
+    FL.assets = flArr(target === 'pm' ? a.grp : a.asset);
+    FL.sched = a.sched || ''; FL.by = a.by || '';
+    FL.from = a.from || ''; FL.to = a.to || '';
+  }
+  flClose();
+  document.body.insertAdjacentHTML('beforeend', flModalHtml());
+}
+function flClose(){
+  var m = document.getElementById('flModal');
+  if(m && m.parentNode) m.parentNode.removeChild(m);
+  FLV.open = '';
+}
+function flRepaint(k){
+  var f = document.querySelector('[data-flf="' + k + '"]');
+  if(!f) return;
+  f.outerHTML = (k === 'st') ? flStatusHtml() : (k === 'date') ? flDateHtml() : flFieldHtml(k);
+  if(FLV.open === k) flFit(k);
+}
+function flRepaintAll(){ ['site','loc','sec','asset','sched','by','st'].forEach(flRepaint); }
+/* same guard as Export: a long list is cut to the room above the Apply button */
+function flFit(k){
+  var f = document.querySelector('[data-flf="' + k + '"]');
+  if(!f) return;
+  var pop = f.querySelector('.ex-pop'), inner = f.querySelector('.ex-pop-in');
+  var go = document.querySelector('#flModal [data-act="fl-go"]');
+  if(!pop || !inner || !go) return;
+  inner.style.maxHeight = '';
+  var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
+  var room = Math.floor(gb.top - 10 - pb.top);
+  if(room > 0 && pop.scrollHeight > room) inner.style.maxHeight = room + 'px';
+}
+function flPick(k, v){
+  var chosen = flSel(k);
+  var single = !flMulti(k);
+  if(single){
+    var was = chosen[0] === v;
+    flSetSel(k, was ? [] : [v]);
+    if(k === 'site' && !was){ FL.locs = []; FL.secs = []; FL.assets = []; }   /* a new site invalidates the picks */
+    FLV.open = '';
+  } else {
+    var i = chosen.indexOf(v);
+    if(i >= 0) chosen.splice(i, 1); else chosen.push(v);
+    flSetSel(k, chosen);
+    /* picking a location or a section without a site fills the site in */
+    if(k !== 'site' && !FL.site){
+      var rec = flRecs().filter(function(r){ return k === 'loc' ? r.loc === v : k === 'sec' ? r.sec === v : r.asset === v; })[0];
+      if(rec && rec.site) FL.site = alSiteName(rec.site) || rec.site;
+    }
+  }
+  flRepaintAll();
+}
+function flAny(){
+  return !!(FL.site || FL.locs.length || FL.secs.length || FL.assets.length ||
+            FL.sched || FL.from || FL.to || (FL.st && FLV.target === 'assets'));
+}
+function flApply(){
+  var t = FLV.target;
+  if(t === 'assets'){
+    ALV.site = FL.site === FL_NA ? AL_OTHER : (FL.site ? exSiteCodeFor(FL.site) : '');
+    ALV.flt = { locs: FL.locs.slice(), secs: FL.secs.slice() };
+    ALV.tab = FL.st === 'ACTIVE' ? 'active' : FL.st === 'INACTIVE' ? 'inactive' : 'all';
+    ALV.page = 1; ALV.sel.clear();
+    flClose(); refreshAl();
+  } else if(t === 'pm'){
+    var adv = { site: FL.site ? exSiteCodeFor(FL.site) : '', loc: FL.locs.slice(), sec: FL.secs.slice(),
+                grp: FL.assets.slice(), sched: FL.sched, by: FL.by || 'Planned Date',
+                from: FL.from, to: FL.to };
+    PMV.adv = (adv.site || adv.loc.length || adv.sec.length || adv.grp.length || adv.sched || adv.from || adv.to) ? adv : null;
+    PMV.page = 1;
+    flClose(); refreshPmPage();
+  } else {
+    var cadv = { site: FL.site ? exSiteCodeFor(FL.site) : '', loc: FL.locs.slice(), sec: FL.secs.slice(),
+                 asset: FL.assets.slice(), from: FL.from, to: FL.to };
+    CMV.adv = (cadv.site || cadv.loc.length || cadv.sec.length || cadv.asset.length || cadv.from || cadv.to) ? cadv : null;
+    CMV.page = 1;
+    flClose(); refreshCmPage();
+  }
+  toast(flAny() ? 'Filter applied' : 'No filter values — showing everything');
+}
+function flSearch(k, v){
+  FLV.q[k] = v;
+  var f = document.querySelector('[data-flf="' + k + '"]');
+  var list = f ? f.querySelector('.ex-list') : null;
+  if(list) list.innerHTML = flListHtml(k);
+}
+function handleFlAct(el){
+  var act = el.dataset.act, k = el.dataset.k, v = el.dataset.v;
+  if(act === 'fl-open'){
+    var prev = FLV.open;
+    FLV.open = (prev === k) ? '' : k;
+    if(prev && prev !== k) flRepaint(prev);
+    flRepaint(k);
+    if(FLV.open === k){
+      var inp = document.querySelector('[data-flf="' + k + '"] .ex-q');
+      if(inp){ try{ inp.focus(); }catch(e){} }
+    }
+  } else if(act === 'fl-pick'){ flPick(k, v); }
+  else if(act === 'fl-unpick'){ flSetSel(k, flSel(k).filter(function(x){ return x !== v; })); flRepaintAll(); }
+  else if(act === 'fl-clear'){ flSetSel(k, []); if(k === 'site'){ FL.locs = []; FL.secs = []; FL.assets = []; } flRepaintAll(); }
+  else if(act === 'fl-st'){ FL.st = (FL.st === v) ? '' : v; flRepaint('st'); }
+  else if(act === 'fl-go'){ flApply(); }
+  else if(act === 'fl-close'){ flClose(); }
+}
+/* the dialog owns its acts, so the page handlers never see them */
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-act^="fl-"]') : null;
+  if(!el) return;
+  e.preventDefault(); e.stopPropagation();
+  handleFlAct(el);
+}, true);
+document.addEventListener('input', function(e){
+  var t = e.target;
+  if(!t || !t.dataset) return;
+  if(t.dataset.flQ !== undefined) flSearch(t.dataset.flQ, t.value);
+  else if(t.dataset.flFrom !== undefined) FL.from = t.value;
+  else if(t.dataset.flTo !== undefined) FL.to = t.value;
+}, true);
+document.addEventListener('keydown', function(e){
+  if(e.key !== 'Escape' && e.keyCode !== 27) return;
+  if(!document.getElementById('flModal')) return;
+  if(FLV.open){ FLV.open = ''; flRepaintAll(); return; }
+  flClose();
+});
+/* a click anywhere else closes the open list */
+document.addEventListener('click', function(e){
+  if(!FLV.open) return;
+  var t = e.target;
+  if(t && t.closest && t.closest('.fl-ms')) return;
+  FLV.open = ''; flRepaintAll();
+}, true);
 /* ============================================================
    Assets > List: Import / Export menu
 

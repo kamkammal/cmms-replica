@@ -1,0 +1,1 @@
+function cmOpenFilter(){ flOpen('cm'); }

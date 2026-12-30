@@ -1,0 +1,7 @@
+function alBulkTarget(){
+  let view = ALV.tab;
+  if(view === 'all'){
+    const st = (ALV.adv && ALV.adv.status) || '';
+    view = st === 'ACTIVE' ? 'active' : st === 'INACTIVE' ? 'inactive' : '';
+  }
+  if(!view) return '';

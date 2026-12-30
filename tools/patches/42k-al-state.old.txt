@@ -1,0 +1,1 @@
+const ALV = {tab:'all', sort:'', site:'', field:'Asset Name', q:'', page:1, size:16, menu:false, adv:null, sel:new Set()};

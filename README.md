@@ -337,10 +337,9 @@ Column E is translated on the way in: `Multiple | GAB` becomes the app's
 
 ## Assets > List: the Import / Export menu
 
-The toolbar button used to be rendered disabled. It is now a dropdown with two Import
-entries (`Replace Asset List`, `Add Asset In Bulk`) and one Export entry (`All Assets (Excel)`).
-Picking one closes the menu and stops there — the file handling is not built yet, so
-nothing is read, written or downloaded.
+The toolbar button is a dropdown with two Import entries (`Replace Asset List`,
+`Add Asset In Bulk`) and one Export entry (`All Assets (Excel)`); each opens its own flow
+(see below).
 
 It is state-driven (`IEV.open`) and repaints only its own wrapper, so opening it never
 disturbs the list, a search or a selection; clicks outside and Escape close it.
@@ -348,9 +347,9 @@ Patches: `28a-ie-button`, `28b-ie-state`, `28c-ie-cases`, `28z-assets-io.js.txt`
 
 ## Assets > List: Export → All Assets (Excel)
 
-The Export entry opens a centred dialog titled **Export** (the asset Filter sheet's
-fields, with the asset-name box swapped for a status pair; multi-select picks show as
-chips inside their own field):
+The Export entry opens a centred dialog titled **Export** (the same fields the asset
+Filter dialog has, plus a status pair; multi-select picks show as chips inside their own
+field):
 
 | field | kind | values |
 | --- | --- | --- |
@@ -406,6 +405,32 @@ Import is idempotent: running the same file twice adds nothing the second time.
 An open picker list is cut to the room between its field and the **Export** button (it
 scrolls inside); with a long list of locations from Settings it used to reach down over the
 button, so the click landed on a location and the export never ran.
+
+## Filter — one centred dialog for the three lists
+
+The **Filter** button on **Assets > List**, **Preventive > List** and **Corrective > List**
+opens the same dialog: title **Filter**, button **Apply Filter**, the Export sheet's widgets
+(a searchable single select for the site, multi selects whose chips sit inside the box for
+the location, section and asset). Nothing is filtered until **Apply Filter**; Cancel, the
+backdrop and Escape leave the list exactly as it was. The button carries the small dot while
+a filter is on, and the dialog reopens on the filter the list is already using.
+
+| list | fields |
+| --- | --- |
+| Assets | System Sites · Asset Location · Asset Section · Status (Active / Inactive) |
+| Preventive | System Sites · Asset Location · Asset Section · Asset · Filter by · Planned Date Range · Schedule Type |
+| Corrective | System Sites · Asset Location · Asset Section · Asset · Event Date Range |
+
+- Choosing a site re-filters Location/Section/Asset to that site and clears whatever they
+  held; choosing a Location or Section first fills the site in, exactly like Export.
+- Location, Section and Asset take several values at once and match any of them.
+- **Assets only:** the Status row and the **All / Active / Inactive** pills above the list are
+  the *same* value. Choosing Active in the dialog selects the Active pill when it applies, and
+  pressing a pill fills the Status row the next time the dialog opens.
+- Preventive and Corrective keep their workflow statuses on their own status button above the
+  list, so the dialog has no Status row there.
+- The chosen values show above the list as the removable `Filtered Values` chips
+  (`Filter dialog: …` patch pairs `42a`–`42n`, dialog in `42z-filter-dialog.js.txt`).
 
 ### Import → Replace Asset List
 

@@ -1,0 +1,24 @@
+function pmOpenFilter(){
+  const a = PMV.adv || {};
+  const sel = (id, list, val, ph) => `<select class="inp" id="${id}"><option value="">${ph}</option>
+      ${list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  const siteOpts = PM_SITES.map(x=>x==='JC'?'Johnson Control':x);
+  openSheet('Filter', `<div class="form-grid gs-grid2">
+      <div><label class="gs-lab">System Sites :</label>${sel('pmFSite', siteOpts, a.site==='JC'?'Johnson Control':a.site, 'All system sites')}</div>
+      <div><label class="gs-lab">Asset Location :</label>${sel('pmFLoc', PM_LOCS, a.loc, 'Select Location')}</div>
+      <div><label class="gs-lab">Asset Section :</label>${sel('pmFSec', PM_SECS, a.sec, 'Select Section')}</div>
+      <div><label class="gs-lab">Asset :</label>${sel('pmFGrp', PM_GRPS, a.grp, 'Select Assets')}</div>
+      <div class="full"><label class="gs-lab">Filter by</label>
+        <select class="inp" id="pmFBy">${['Planned Date','Schedule Type'].map(x=>`<option ${x===(a.by||'Planned Date')?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="full"><label class="gs-lab">Date Range :</label>
+        <div style="display:flex;align-items:center;gap:7px">
+          <input class="inp" id="pmFFrom" type="date" value="${esc(a.from||'')}" placeholder="dd/mm/yyyy">
+          <span class="muted">-</span>
+          <input class="inp" id="pmFTo" type="date" value="${esc(a.to||'')}" placeholder="dd/mm/yyyy"></div></div>
+      <div class="full"><label class="gs-lab">Schedule Type :</label>${sel('pmFSched', PM_SCHEDS, a.sched, 'Any schedule type')}</div>
+    </div>
+    <div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view all</div>
+    <div style="margin-top:16px">
+      <button class="btn btn-primary" style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="pm-apply-filter">View Filter</button>
+    </div>`, true);
+}

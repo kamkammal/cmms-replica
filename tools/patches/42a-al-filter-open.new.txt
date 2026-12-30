@@ -1,0 +1,1 @@
+function alOpenFilter(){ flOpen('assets'); }

@@ -227,6 +227,23 @@ js = js + patch('29z-assets-export.js.txt');
 replacePair('Assets bulk import: Import -> Add Asset In Bulk opens the picker', '30a-bulk-pick');
 js = js + patch('30z-assets-bulk-import.js.txt');
 js = js + patch('35z-assets-replace.js.txt');
+js = js + patch('42z-filter-dialog.js.txt');
+
+/* ---- 42. Filter: one centred dialog (Filter -> Apply Filter) for the three lists ---- */
+replacePair('Filter dialog: Assets > List opens it', '42a-al-filter-open');
+replacePair('Filter dialog: Assets > List applies it', '42b-al-apply');
+replacePair('Filter dialog: Assets > List filters on location and section', '42c-al-rows');
+replacePair('Filter dialog: Assets bulk status follows the pills', '42d-al-bulk-target');
+replacePair('Filter dialog: Assets Filter button shows the dot', '42e-al-filter-btn');
+replacePair('Filter dialog: the register keeps its filter box', '42k-al-state');
+replacePair('Filter dialog: Preventive > List opens it', '42f-pm-open');
+replacePair('Filter dialog: Preventive > List applies it', '42g-pm-apply');
+replacePair('Filter dialog: Preventive rows accept multi-picks', '42h-pm-base');
+replacePair('Filter dialog: Preventive chips show every pick', '42l-pm-chips');
+replacePair('Filter dialog: Corrective > List opens it', '42i-cm-open');
+replacePair('Filter dialog: Corrective rows accept multi-picks', '42j-cm-filtered');
+replacePair('Filter dialog: Corrective chips show every pick', '42m-cm-chips');
+replacePair('Filter dialog: Corrective applies it', '42n-cm-apply');
 
 /* ---- 41. every asset link carries the number percent-encoded, so a number or a name
         with a bracket, a space or a slash still opens the right asset ---- */

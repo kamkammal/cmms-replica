@@ -1,0 +1,9 @@
+  const adv = CMV.adv;
+  if(adv){
+    if(adv.site) rows = rows.filter(w=>siteOf(w.site).name === adv.site);
+    if(adv.loc) rows = rows.filter(w=>assetOf(w.asset).loc === adv.loc);
+    if(adv.sec) rows = rows.filter(w=>assetOf(w.asset).sec === adv.sec);
+    if(adv.asset) rows = rows.filter(w=>assetOf(w.asset).name === adv.asset);
+    if(adv.from) rows = rows.filter(w=>(w.breakdown || '') >= adv.from);
+    if(adv.to) rows = rows.filter(w=>(w.breakdown || '') <= adv.to);
+  }

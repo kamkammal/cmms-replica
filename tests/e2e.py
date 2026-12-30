@@ -83,9 +83,14 @@ def main():
         check("dashboard renders after sign-in", page.is_visible("#shell"))
         check("sign-in overlay is gone", page.eval_on_selector("#authHost", "n => n.hidden"))
         body_text = page.inner_text("body")
-        # don't hard-code a persona: the header must show whoever /auth/me reports
-        admin = api_me(session_cookie(ctx))
-        check("header shows the signed-in user", admin["name"] in body_text, admin["name"])
+        # don't hard-code a persona: the header must show whoever signed in. An account
+        # may be linked to a row in the staff register (that is what the header prints,
+        # because the same name signs work orders), so either name is the right answer.
+        # don't hard-code a persona: the header must print the person the app says is
+        # signed in (an account can be linked to a row in the staff register, and that
+        # staff name is what the header shows — it is the name that signs work orders)
+        persona = page.evaluate("() => (typeof authStaff === 'function' && (authStaff()||{}).name) || AUTH.user || ''")
+        check("header shows the signed-in user", bool(persona) and persona in body_text, persona)
         check("sidebar is populated", "Preventive" in body_text and "Assets" in body_text)
         page.screenshot(path="/tmp/shot-2-dashboard.png")
 

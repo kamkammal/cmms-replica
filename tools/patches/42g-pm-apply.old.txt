@@ -1,0 +1,12 @@
+function pmApplyFilter(){
+  const g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const adv = {
+    site: g('pmFSite')==='Johnson Control' ? 'JC' : g('pmFSite'),
+    loc: g('pmFLoc'), sec: g('pmFSec'), grp: g('pmFGrp'), sched: g('pmFSched'),
+    by: g('pmFBy'), from: g('pmFFrom'), to: g('pmFTo')
+  };
+  PMV.adv = Object.keys(adv).some(k=>k!=='by' && adv[k]) ? adv : null;
+  PMV.page = 1;
+  closeSheet(); refreshPmPage();
+  toast(PMV.adv ? 'Filter applied' : 'No filter values — showing everything');
+}

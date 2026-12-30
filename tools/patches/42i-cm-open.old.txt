@@ -1,0 +1,24 @@
+function cmOpenFilter(){
+  const a = CMV.adv || {};
+  const sel = (id, list, val, ph) => `<select class="inp" id="${id}"><option value="">${ph}</option>
+      ${list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  const siteNames = Array.from(new Set(cmAll().map(w=>siteOf(w.site).name)));
+  const locs = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).loc).filter(Boolean))).sort();
+  const secs = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).sec).filter(Boolean))).sort();
+  const assets = Array.from(new Set(cmAll().map(w=>assetOf(w.asset).name).filter(Boolean))).sort();
+  openSheet('Filter', `<div class="form-grid gs-grid2">
+      <div><label class="gs-lab">System Sites :</label>${sel('cmFSite', siteNames, a.site, 'All system sites')}</div>
+      <div><label class="gs-lab">Asset Location :</label>${sel('cmFLoc', locs, a.loc, 'Select Location')}</div>
+      <div><label class="gs-lab">Asset Section :</label>${sel('cmFSec', secs, a.sec, 'Select Section')}</div>
+      <div><label class="gs-lab">Asset :</label>${sel('cmFAsset', assets, a.asset, 'Select Asset')}</div>
+      <div class="full"><label class="gs-lab">Event Date :</label>
+        <div style="display:flex;align-items:center;gap:7px">
+          <input class="inp" id="cmFFrom" type="date" value="${esc(a.from||'')}" placeholder="dd/mm/yyyy">
+          <span class="muted">-</span>
+          <input class="inp" id="cmFTo" type="date" value="${esc(a.to||'')}" placeholder="dd/mm/yyyy"></div></div>
+    </div>
+    <div class="hint muted" style="font-size:11.5px;margin-top:14px">** Leave blank to view all</div>
+    <div style="margin-top:16px">
+      <button class="btn btn-primary" style="width:100%;justify-content:center;background:#12a396;border-color:#0e8d82" data-act="cm-apply-filter">View Filter</button>
+    </div>`, true);
+}

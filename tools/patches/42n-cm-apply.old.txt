@@ -1,0 +1,10 @@
+    case 'cm-apply-filter': {
+      const g = id => { const e2 = document.getElementById(id); return e2 ? e2.value : ''; };
+      const adv = {site:g('cmFSite'), loc:g('cmFLoc'), sec:g('cmFSec'), asset:g('cmFAsset'),
+                   from:g('cmFFrom'), to:g('cmFTo')};
+      CMV.adv = Object.keys(adv).some(k=>adv[k]) ? adv : null;
+      CMV.page = 1;
+      closeSheet();
+      refreshCmPage();
+      break;
+    }

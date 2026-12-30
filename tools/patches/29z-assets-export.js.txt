@@ -217,12 +217,13 @@ function exRepaint(k){
 function exFit(k){
   var f = document.querySelector('[data-exf="' + k + '"]');
   if(!f) return;
-  var pop = f.querySelector('.ex-pop'), go = document.querySelector('#exModal [data-act="ex-go"]');
-  if(!pop || !go) return;
-  pop.style.maxHeight = '';
+  var pop = f.querySelector('.ex-pop'), inner = f.querySelector('.ex-pop-in');
+  var go = document.querySelector('#exModal [data-act="ex-go"]');
+  if(!pop || !inner || !go) return;
+  inner.style.maxHeight = '';
   var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
   var room = Math.floor(gb.top - 10 - pb.top);
-  if(room > 0 && pop.scrollHeight > room) pop.style.maxHeight = room + 'px';
+  if(room > 0 && pop.scrollHeight > room) inner.style.maxHeight = room + 'px';
 }
 function exRepaintAll(){ ['site', 'loc', 'sec'].forEach(exRepaint); }
 function exSearch(k, v){

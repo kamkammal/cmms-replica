@@ -1,0 +1,8 @@
+  if(a){
+    if(a.site)  out.push(['site','System Sites',a.site]);
+    if(a.loc)   out.push(['loc','Asset Location',a.loc]);
+    if(a.sec)   out.push(['sec','Asset Section',a.sec]);
+    if(a.grp)   out.push(['grp','Asset',a.grp]);
+    if(a.sched) out.push(['sched','Schedule Type',a.sched]);
+    if(a.from || a.to) out.push(['range','Date Range',(a.from?pmShort(a.from):'…')+' - '+(a.to?pmShort(a.to):'…')]);
+  }

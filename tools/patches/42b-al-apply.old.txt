@@ -1,0 +1,7 @@
+function alApplyFilter(){
+  const g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const adv = {site:g('alFSite'), grp:g('alFGrp'), status:g('alFStatus')};
+  ALV.adv = Object.keys(adv).some(k=>adv[k]) ? adv : null;
+  ALV.page = 1; ALV.sel.clear(); closeSheet(); refreshAl();
+  toast(ALV.adv ? 'Filter applied' : 'No filter values — showing everything');
+}

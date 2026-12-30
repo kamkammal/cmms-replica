@@ -1,0 +1,7 @@
+  if(a){
+    if(flTxt(a.site)) out.push(['site','System Sites',alSiteName(a.site)]);
+    if(flTxt(a.loc)) out.push(['loc','Asset Location',flTxt(a.loc)]);
+    if(flTxt(a.sec)) out.push(['sec','Asset Section',flTxt(a.sec)]);
+    if(flTxt(a.asset)) out.push(['asset','Asset',flTxt(a.asset)]);
+    if(a.from || a.to) out.push(['range','Event Date',(a.from?pmShort(a.from):'…')+' - '+(a.to?pmShort(a.to):'…')]);
+  }
