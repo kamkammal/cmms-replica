@@ -432,6 +432,21 @@ a filter is on, and the dialog reopens on the filter the list is already using.
 - The chosen values show above the list as the removable `Filtered Values` chips
   (`Filter dialog: …` patch pairs `42a`–`42n`, dialog in `42z-filter-dialog.js.txt`).
 
+### How the fields look and behave (Export and Filter)
+
+Both dialogs share these rules, so a field never changes size and an open list is never
+squeezed into the space left under it:
+
+- Every field's box keeps **one fixed height** (40 px). Chips sit on a single line inside the
+  box; when there are more than fit, the chip line scrolls sideways instead of the box growing.
+- An opened list **floats above everything else** in the dialog (`z-index: 300`). It may cover
+  the field below it, the Export / Apply button, or run past the bottom of the dialog — none of
+  it is cut off. Clicking the dialog title, another field, or pressing Escape closes it.
+- A list with three or more values always shows **at least three rows**; a shorter list (a
+  search with one or two hits) shows just those rows and no empty space.
+- Choosing an **Asset Section** fills **Asset Location** with that section's location (and, as
+  before, fills the site). If Location already holds values the pick leaves it alone.
+
 ### Import → Replace Asset List
 
 Same file picker, same reading rules (row 3, column B, the six mandatory values, no straight

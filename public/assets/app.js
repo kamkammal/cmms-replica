@@ -15051,21 +15051,30 @@ function exRepaint(k){
   f.outerHTML = (k === 'st') ? exStatusHtml() : exFieldHtml(k);
   if(EXV.open === k) exFit(k);
 }
-/* The picker list is drawn under its field. Settings can hold dozens of locations and
-   sections — with 35 of them the list reached down over the Export button, so the click
-   landed on a location and the button was never pressed. The list is now cut to the room
-   between its field and the button (it scrolls inside), and the button row sits above the
-   list besides, so it can always be clicked. */
+/* The list now floats over the fields and the button (see .ex-pop in the stylesheet), so
+   there is nothing to squeeze: any cap left over from an earlier paint is cleared. */
 function exFit(k){
   var f = document.querySelector('[data-exf="' + k + '"]');
   if(!f) return;
-  var pop = f.querySelector('.ex-pop'), inner = f.querySelector('.ex-pop-in');
-  var go = document.querySelector('#exModal [data-act="ex-go"]');
-  if(!pop || !inner || !go) return;
-  inner.style.maxHeight = '';
-  var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
-  var room = Math.floor(gb.top - 10 - pb.top);
-  if(room > 0 && pop.scrollHeight > room) inner.style.maxHeight = room + 'px';
+  var inner = f.querySelector('.ex-pop-in');
+  if(inner) inner.style.maxHeight = '';
+}
+/* the Settings > Assets location row a section belongs to. Settings keeps one row per
+   location with its sections; an asset row is the fallback for a section that was typed
+   straight onto an asset, so every section in the list can name its location. */
+function exLocForSec(sec, opt){
+  var want = String(sec || '').trim();
+  if(!want) return null;
+  var rows = (typeof AS_ROWS !== 'undefined' && AS_ROWS && Array.isArray(AS_ROWS.location)) ? AS_ROWS.location : [];
+  var hits = rows.filter(function(r){ return r && r.n && Array.isArray(r.secs) && r.secs.indexOf(want) >= 0; });
+  var pick = null;
+  if(hits.length){
+    pick = (opt ? hits.filter(function(r){ return exSiteMatches(r.site, opt); })[0] : null) || hits[0];
+    return { n: pick.n, site: pick.site };
+  }
+  var a = ((typeof ASSET_ROWS !== 'undefined' && ASSET_ROWS) ? ASSET_ROWS : [])
+            .filter(function(r){ return r && r.sec === want && r.loc; })[0];
+  return a ? { n: a.loc, site: a.site } : null;
 }
 function exRepaintAll(){ ['site', 'loc', 'sec'].forEach(exRepaint); }
 function exSearch(k, v){
@@ -15093,9 +15102,14 @@ function exPick(k, v){
   var i = arr.indexOf(v);
   if(i >= 0){ arr.splice(i, 1); exRepaintAll(); return; }
   arr.push(v);
+  /* a section knows its location: it fills the Asset Location box while that is still
+     blank (so Section alone is enough to export one room), and it names the site */
+  var sect = (k === 'sec') ? exLocForSec(v, EXV.site ? { n:EXV.site, code:exSiteCodeFor(EXV.site) } : null) : null;
+  if(sect && sect.n && !EXV.locs.length) EXV.locs = [sect.n];
   /* picking a location / section fills the site when it is still blank */
   if(!EXV.site){
-    var hit = (k === 'loc' ? exLocRows() : exSecRows()).filter(function(r){ return r.n === v && r.site; })[0];
+    var hit = sect && sect.site ? sect
+      : (exLocRows().filter(function(r){ return r.n === v && r.site; })[0] || null);
     if(hit){
       var opt = exSiteOptions().filter(function(o){ return exSiteMatches(hit.site, o); })[0];
       EXV.site = opt ? opt.n : alSiteName(hit.site);
@@ -16109,17 +16123,12 @@ function flRepaint(k){
   if(FLV.open === k) flFit(k);
 }
 function flRepaintAll(){ ['site','loc','sec','asset','sched','by','st'].forEach(flRepaint); }
-/* same guard as Export: a long list is cut to the room above the Apply button */
+/* same as Export: the list floats over the fields and the button, so nothing is squeezed */
 function flFit(k){
   var f = document.querySelector('[data-flf="' + k + '"]');
   if(!f) return;
-  var pop = f.querySelector('.ex-pop'), inner = f.querySelector('.ex-pop-in');
-  var go = document.querySelector('#flModal [data-act="fl-go"]');
-  if(!pop || !inner || !go) return;
-  inner.style.maxHeight = '';
-  var pb = pop.getBoundingClientRect(), gb = go.getBoundingClientRect();
-  var room = Math.floor(gb.top - 10 - pb.top);
-  if(room > 0 && pop.scrollHeight > room) inner.style.maxHeight = room + 'px';
+  var inner = f.querySelector('.ex-pop-in');
+  if(inner) inner.style.maxHeight = '';
 }
 function flPick(k, v){
   var chosen = flSel(k);
@@ -16133,9 +16142,13 @@ function flPick(k, v){
     var i = chosen.indexOf(v);
     if(i >= 0) chosen.splice(i, 1); else chosen.push(v);
     flSetSel(k, chosen);
+    /* a section knows its location: it fills Asset Location while that is still blank */
+    var sect = (k === 'sec') ? exLocForSec(v, FL.site ? { n:FL.site, code:exSiteCodeFor(FL.site) } : null) : null;
+    if(sect && sect.n && !FL.locs.length) FL.locs = [sect.n];
     /* picking a location or a section without a site fills the site in */
     if(k !== 'site' && !FL.site){
-      var rec = flRecs().filter(function(r){ return k === 'loc' ? r.loc === v : k === 'sec' ? r.sec === v : r.asset === v; })[0];
+      var rec = (sect && sect.site) ? sect
+        : flRecs().filter(function(r){ return k === 'loc' ? r.loc === v : k === 'sec' ? r.sec === v : r.asset === v; })[0];
       if(rec && rec.site) FL.site = alSiteName(rec.site) || rec.site;
     }
   }

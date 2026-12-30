@@ -189,10 +189,16 @@ html, body {
 .ier-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:0}
 .ier-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 
-/* An open picker list (Settings can hold dozens of locations and sections) used to
-   reach down over the Export button: the click landed on a location instead. The list is
-   cut to the room between its field and the button (exFit() sets the height, the list
-   scrolls inside), and the button row is painted above the list as a safety net. */
+/* The picker list floats above everything — the fields below it, the Export / Apply
+   button, even the edge of the dialog — so it is never cut down to a strip. */
+.ex-pop { z-index: 300; }
 .ex-pop-in { display: flex; flex-direction: column; }
 .ex-list { flex: 0 1 auto; min-height: 0; max-height: min(208px, 26vh); }
-.ex-actions { position: relative; z-index: 90; background: #fff; }
+/* three values always fit; with fewer the list is just its own height */
+.ex-list:has(.ex-opt:nth-child(3)) { min-height: 102px; }
+/* the field box keeps one height however many chips are picked — the chips scroll
+   sideways instead of wrapping the box into two or three lines */
+.ex-box { height: 40px; min-height: 40px; flex-wrap: nowrap; }
+.ex-box > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-chips { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: 100%; scrollbar-width: none; }
+.ex-chips::-webkit-scrollbar { display: none; }
