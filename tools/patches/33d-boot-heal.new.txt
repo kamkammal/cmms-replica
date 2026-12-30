@@ -1,2 +1,1 @@
-    try{ alTrimRowsOnce(); }catch(err){}      /* one asset per system site */
-    try{ alHealRows(); }catch(err){}          /* … and every asset of theirs has a row */
+    try{ alHealRows(); }catch(err){}          /* every asset in the register is on the list */

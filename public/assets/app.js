@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 99
+   Patches applied: 105
    · cloud layer
    · server auth
    · sign-in note
@@ -84,10 +84,16 @@
    · New Asset: quotes/brackets refused, a duplicate marks the field it matches
    · New Asset: Add checks both fields before writing
    · Edit Asset: Update checks both fields, ignoring the asset itself
-   · Assets list: the demo rows are only trimmed on a demo workspace
+   · Assets list: the demo trim is deleted outright
+   · Assets list: the one-per-site helper goes with it
    · Assets list: a row is put back for every asset missing from the list
-   · Assets list: healing runs on boot, right after the trim
-   · Assets list: remember which numbers shipped as the seed
+   · Assets list: boot heals the list instead of trimming it
+   · Preventive: the one-per-site demo trim is deleted
+   · Preventive: boot no longer calls it
+   · Assets list: the 12,587 invented rows are no longer generated
+   · Assets list: the invented total goes with them
+   · Assets list: … and out of the module exports
+   · Preventive: the 6,556 invented rows are no longer generated
    · WO templates: task types from the sheet
    · WO templates: multiple option sets from the sheet
    · WO templates: checklists from the sheet
@@ -300,8 +306,8 @@ const STAFF = [
    build authenticates against the Worker (/api/auth/login): PBKDF2 on the server,
    an HttpOnly signed session cookie, and nothing about a password in the browser.
 
-   CLOUD.mode === 'off' keeps the plugin's demo sign-in so this build can still be
-   opened as a no-server demo (public/demo.html). */
+   CLOUD.mode === 'off' still falls back to the plugin's own sign-in path, but this
+   build ships with the Worker backend only. */
 const AUTH_TEMP_PW = 'Temp@2026';
 const AUTH = { user:'', temp:false, pwd:{}, at:'', ghost:null };
 
@@ -1491,33 +1497,8 @@ const PM_ROWS = (function(){
     id:'pm'+(i+1), no:r[0], st:r[1], plan:r[2], site:r[3], loc:r[4], sec:r[5], grp:r[6], asset:r[7],
     sched:r[8], assign:i<4?PM_USER:PM_TECHS[i%PM_TECHS.length], sla:'', time:'', reason:'', seed:true
   }));
-  const TOTAL = 6572;
-  for(let i=rows.length; i<TOTAL; i++){
-    const st = PM_ST_CYCLE[i % PM_ST_CYCLE.length];
-    const grp = PM_GRPS[i % PM_GRPS.length];
-    const pre = ['FCU','AHU','CHWP','CT','SU','PAHU','CU','HX'][i % 8];
-    let plan;
-    if(i % 97 === 0) plan = TODAY;                                   // a slice scheduled today
-    else {
-      const d = new Date(Date.parse('2026-11-15T00:00:00') + ((i * 7) % 62) * 86400000);
-      plan = d.toISOString().slice(0,10);
-    }
-    rows.push({
-      id:'pm'+(i+1),
-      no:'PM-'+String(10 + (i % 89)).padStart(2,'0')+'-'+String(38296 + i).padStart(6,'0'),
-      st, plan,
-      site: PM_SITES[i % PM_SITES.length],
-      loc: PM_LOCS[i % PM_LOCS.length],
-      sec: PM_SECS[i % PM_SECS.length],
-      grp,
-      asset: i % 5 === 0
-        ? ['Isolation ED','HR Department','Meeting Room A','Store Room','Pantry','Reception'][i % 6]
-        : pre + '-' + ['TE','TA','TB','TC'][i % 4] + '-L' + (1 + (i % 12)) + '-PW' + (1 + (i % 4)) + '-' + (10 + (i % 89)),
-      sched: PM_SCHEDS[i % PM_SCHEDS.length],
-      assign: PM_TECHS[i % PM_TECHS.length],
-      sla:'', time:'', reason:''
-    });
-  }
+  /* the 6,556 invented preventive rows that used to be generated here are gone: the
+     register is the sixteen seeded rows plus whatever the client creates */
   return rows;
 })();
 const PM_BOOK = new Set(PM_ROWS.slice(0,18).map(r=>r.id).concat(PM_ROWS.slice(200,212).map(r=>r.id)));
@@ -1880,50 +1861,8 @@ function pmBookSweep(){
   [...PM_BOOK].forEach(id=>{ if(!PM_ROWS.some(r=>r.id===id)){ PM_BOOK.delete(id); n++; } });
   return n;
 }
-/* the demo register is shaped to one preventive per system site ONCE — the flag is
-   part of the saved state, so the register is never collapsed again after that */
-function pmTrimRowsOnce(){
-  if(typeof PM_ROWS === 'undefined') return 0;
-  if(STATE && STATE.pmSeeded) return 0;
-  if(PM_ROWS.length <= 20){ if(STATE) STATE.pmSeeded = true; return 0; }   /* already shaped */
-  /* anything past Assign is real work: it is listed and it stays listed */
-  const live = PM_ROWS.filter(r=>r.st !== 'assign');
-  const pick = pool => pool.find(r=>r.st==='assign' && r.seed && r.assign === pmUser())
-                    || pool.find(r=>r.st==='assign' && r.seed)
-                    || pool.find(r=>r.st==='assign' && r.assign === pmUser())
-                    || pool.find(r=>r.st==='assign');
-  const kept = [];
-  PM_SITES.forEach(site=>{
-    const pool = PM_ROWS.filter(r=>r.site === site && r.st === 'assign');
-    if(!pool.length) return;
-    /* one row per site, and it is always work waiting to be assigned */
-    kept.push(pick(pool));
-  });
-  kept.forEach(r=>{
-    if(typeof ASSET_ROWS !== 'undefined'){
-      const a = ASSET_ROWS.find(x=>x.site === r.site && x.real) || ASSET_ROWS.find(x=>x.site === r.site);
-      if(a) r.asset = a.no;              /* the PM now points at the asset the Asset List keeps */
-    }
-  });
-  const late = kept.find(r=>r.assign !== pmUser()) || kept[1] || kept[0];   /* keep the SLA filter demo alive */
-  if(late){
-    const d = new Date(TODAY + 'T00:00:00'); d.setDate(d.getDate() - 200);
-    late.plan = d.toISOString().slice(0,10);
-    late.sched = 'Monthly';                    /* overdue by months, not by days */
-  }
-  if(!kept.some(r=>r.plan === TODAY)){
-    const free = kept.find(r=>r !== late) || kept[kept.length-1];
-    if(free) free.plan = TODAY;                  /* the Today tab keeps one row */
-  }
-  const all = live.concat(kept.filter(r=>!live.includes(r)));
-  PM_ROWS.length = 0;
-  all.forEach(r=>PM_ROWS.push(r));
-  PM_BOOK.clear(); PM_ROWS.forEach(r=>PM_BOOK.add(r.id));
-  pmReorder();
-  if(STATE) STATE.pmSeeded = true;      /* done for good — the list is the client's from here */
-  try{ storeSoon(); }catch(err){}       /* the marker is saved with the next snapshot */
-  return kept.length;
-}
+/* The demo shaping that used to live here — "one preventive per system site" — is gone:
+   a real register is never collapsed. */
 function pmrIdx(no){ return PM_ROWS.findIndex(r=>r.no===no); }
 function pmrGroup(g){ return String(g||'').replace(/\s*\(.*?\)\s*/g,'').split(' ')[0].toUpperCase(); }
 function pmrSite(s){ return s==='JC' ? 'Johnson Control' : s; }
@@ -7700,7 +7639,6 @@ function assetsOverview(){
         </div></div>`});
 }
 /* ================= Assets — List (image-86 / image-87) ================= */
-const AL_TOTAL = 12587;
 const AL_GROUPS = ['AIR HANDLING UNIT (CHW)','FAN COIL UNIT (CHW)','ACSU','CHILLED WATER PUMP','COOLING TOWER',
   'SPLIT UNIT (DX)','PAHU','CONDENSING UNIT (VRF)','HEAT EXCHANGER','AIR COOLED PACKAGE UNIT'];
 const AL_SITE_NAMES = {HQ:'HQ', SUNWAY:'Sunway', KLCC:'KLCC', PHKL:'PHKL', JC:'Johnson Control',
@@ -7713,8 +7651,6 @@ const AL_LOCS   = ['IOI City Mall','IOI City Mall (Phase 2)','IOI City Mall'];
 const AL_SECS   = ['Level 2','Level 3','LOBBY-5','LOWER GROUND (HARVEY NORMAN)','Level 12','PARKSON',
                    'Level 1 - L1-LG','Section_Sample'];
 const AL_SITE_CYCLE = ['HQ','HQ','HQ','HQ','SUNWAY','HQ','HQ','KLCC','HQ','PHKL','HQ','JC','HQ','HQ','PERNAS',''];
-/* the register exactly as it ships — every other number in it was added by the client */
-const AL_SEED_NOS = new Set(ASSETS.map(a=>a.no));
 const ASSET_ROWS = (function(){
   const rows = ASSETS.map((a,i)=>({
     no:a.no, name:a.name, sec:a.sec, loc:a.loc, site:a.site, grp:a.group,
@@ -7722,21 +7658,8 @@ const ASSET_ROWS = (function(){
     st:(a.status==='Active' ? 'ACTIVE' : 'INACTIVE'), badge:i===0?'Under PM':(i===2?'Faulty':''),
     pm:(i*7)%43, cm:(i*3)%8, real:true
   }));
-  for(let i=rows.length;i<AL_TOTAL;i++){
-    const pre = AL_PRE[i % AL_PRE.length], lvl = AL_LEVELS[(i*3) % AL_LEVELS.length];
-    const no = pre + '-' + lvl + '-' + (((i*17) % 89) + 10) + ((i%5===0) ? '-' + ['ANCHOR','RETAIL','DEPT','MALL'][i%4] : '');
-    rows.push({
-      no, name:no,
-      sec: AL_SECS[(i*5) % AL_SECS.length],
-      loc: AL_LOCS[(i*7) % AL_LOCS.length],
-      site: AL_SITE_CYCLE[(i*3) % AL_SITE_CYCLE.length],
-      grp: AL_GROUPS[(i*5) % AL_GROUPS.length],
-      upd: new Date(Date.parse('2026-12-05T00:00:00') - (20 + ((i*7) % 3000)) * 86400000).toISOString().slice(0,10),
-      st: (i % 23 === 0) ? 'INACTIVE' : 'ACTIVE',
-      badge: i % 211 === 7 ? 'Under PM' : (i % 113 === 3 ? 'Faulty' : ''),
-      pm: (i*7) % 43, cm: (i*3) % 8, real:false
-    });
-  }
+  /* the 12,587 invented rows that used to be generated here are gone: the list is the
+     register and nothing else */
   return rows;
 })();
 /* status set from the Asset List / Detail. Kept apart from ASSETS so an asset that is
@@ -7799,49 +7722,18 @@ function alTouch(no){
   const t = alNow();
   r.upd = t.date; r.updAt = t.at;
 }
-/* round 85 — the demo list keeps a single asset per system site; every other number still
-   resolves, because the registers and the detail pages read from ASSETS / the number itself. */
-function alKeepOnePerSite(rows){
-  const best = new Map();
-  const rank = r => (r.real ? 2 : 0) + (r.st === 'ACTIVE' ? 1 : 0);
-  rows.forEach(r=>{
-    const k = r.site || 'OTHER';
-    const cur = best.get(k);
-    if(!cur || rank(r) > rank(cur)) best.set(k, r);
-  });
-  const keep = new Set(best.values());
-  const out = rows.filter(r=>keep.has(r));
-  /* keep one In-Active row and one flagged row in the demo so those two controls still have content */
-  if(!out.some(r=>r.st === 'INACTIVE')){
-    const other = out.find(r=>!r.site) || out[out.length-1];
-    if(other) other.st = 'INACTIVE';
-  }
-  if(!out.some(r=>r.badge === 'Faulty')){
-    const flagged = out.find(r=>r.st === 'ACTIVE' && r.badge !== 'Under PM');
-    if(flagged) flagged.badge = 'Faulty';
-  }
-  return out;
-}
-function alTrimRowsOnce(){
-  if(typeof ASSET_ROWS === 'undefined' || ASSET_ROWS.length <= 40) return 0;   /* already a tidy list */
-  /* the demo list is only shaped while it is still the demo. Once the workspace holds
-     assets of its own, every row stays: trimming them hid the client's assets from the
-     list while they stayed in the register, so the only answer was "already exists". */
-  if(typeof AL_SEED_NOS !== 'undefined' && ASSETS.some(a=>a && a.no && !AL_SEED_NOS.has(a.no))) return 0;
-  const before = ASSET_ROWS.length;
-  const kept = alKeepOnePerSite(ASSET_ROWS.slice());
-  ASSET_ROWS.length = 0;
-  kept.forEach(r=>ASSET_ROWS.push(r));
-  return before - kept.length;
-}
+/* alKeepOnePerSite() was only ever used by the demo trim above, so it went with it. */
+/* The demo trim that used to live here — "the demo list keeps a single asset per system
+   site" — is gone: it collapsed a real register to five rows and left the client's assets
+   unlisted while they stayed in ASSETS. The list now shows exactly what the register
+   holds, and alHealRows() below keeps the two in step. */
 /* Every asset in the register needs a row in the list. A build that trimmed the rows once
    left real assets unlisted; a number that is not listed can only ever answer
    "already exists" when the client tries to add it back, so the row is put back here. */
 function alHealRows(){
   if(typeof ASSETS === 'undefined' || typeof ASSET_ROWS === 'undefined') return 0;
   const have = new Set(ASSET_ROWS.map(r=>r.no));
-  const seed = (typeof AL_SEED_NOS !== 'undefined') ? AL_SEED_NOS : new Set();
-  const missing = ASSETS.filter(a=>a && a.no && !seed.has(a.no) && !have.has(a.no));
+  const missing = ASSETS.filter(a=>a && a.no && !have.has(a.no));
   if(!missing.length) return 0;
   missing.slice().reverse().forEach(a=>{
     const meta = (typeof ASSET_META !== 'undefined' && ASSET_META[a.no]) || {};
@@ -13992,7 +13884,7 @@ const storeRefs = () => ({
   ACC, ACCESS_TIERS, ACC_LVL, ACC_MODULES, ACC_SETS, ADMIN_LOG, STAFF_ACTIVITY,
   ADV, ALERTS, ALV, AL_FIELDS, AL_GROUPS, AL_LEVELS,
   AL_LOCS, AL_OTHER, AL_PRE, AL_PREFIX_GROUP, AL_SECS, AL_SITE_CYCLE,
-  AL_SITE_NAMES, AL_TOTAL, ANC, ANV, AN_KIND, AN_REQ,
+  AL_SITE_NAMES, ANC, ANV, AN_KIND, AN_REQ,
   ASSETS, ASSET_LOGS, ASSET_META, ASSET_ROWS, ASSET_ST, ASU, AS_LABEL, AS_ROWS, AS_SEQ,
   SCH_DATA, FC_ROWS, AS_TABS, AS_TAB_LABEL, ATTACH_OPTS, ATTENTION, AUDIT, AUTH, USIG, PM_LOG,
   CATEGORIES, CLV, CL_GEN, CL_IMG,
@@ -14278,7 +14170,7 @@ function boot(){
     alResetStaleStamps();                // stamps from older builds go back to the demo dates
     try{ authAutoStart(); }catch(err){}   // the automated suites sign themselves in
     storeRebase();                       // baseline = state right after loading
-    try{ pmTrimRowsOnce(); }catch(err){}  // the demo register is shaped once, then left alone
+
     renderSidebar();
     if(!location.hash){ location.hash = '#/dashboard/overview'; }
     /* when the app runs inside the admin frame, the host page owns the visible URL */
@@ -14296,8 +14188,7 @@ function boot(){
   const seed = storeStaticSeed();          // captured before any snapshot is applied
   const after = () => {
     try{ storeHeal(seed); }catch(err){}
-    try{ alTrimRowsOnce(); }catch(err){}      /* one asset per system site */
-    try{ alHealRows(); }catch(err){}          /* … and every asset of theirs has a row */
+    try{ alHealRows(); }catch(err){}          /* every asset in the register is on the list */
     try{ pmBookSweep(); }catch(err){}         /* no bookmark points at a row that is not listed */
     try{ fcSweepView(fcSweep()); }catch(err){}  /* the schedule clock catches up on this visit */
     start();

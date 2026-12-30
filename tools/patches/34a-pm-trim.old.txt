@@ -1,0 +1,44 @@
+/* the demo register is shaped to one preventive per system site ONCE — the flag is
+   part of the saved state, so the register is never collapsed again after that */
+function pmTrimRowsOnce(){
+  if(typeof PM_ROWS === 'undefined') return 0;
+  if(STATE && STATE.pmSeeded) return 0;
+  if(PM_ROWS.length <= 20){ if(STATE) STATE.pmSeeded = true; return 0; }   /* already shaped */
+  /* anything past Assign is real work: it is listed and it stays listed */
+  const live = PM_ROWS.filter(r=>r.st !== 'assign');
+  const pick = pool => pool.find(r=>r.st==='assign' && r.seed && r.assign === pmUser())
+                    || pool.find(r=>r.st==='assign' && r.seed)
+                    || pool.find(r=>r.st==='assign' && r.assign === pmUser())
+                    || pool.find(r=>r.st==='assign');
+  const kept = [];
+  PM_SITES.forEach(site=>{
+    const pool = PM_ROWS.filter(r=>r.site === site && r.st === 'assign');
+    if(!pool.length) return;
+    /* one row per site, and it is always work waiting to be assigned */
+    kept.push(pick(pool));
+  });
+  kept.forEach(r=>{
+    if(typeof ASSET_ROWS !== 'undefined'){
+      const a = ASSET_ROWS.find(x=>x.site === r.site && x.real) || ASSET_ROWS.find(x=>x.site === r.site);
+      if(a) r.asset = a.no;              /* the PM now points at the asset the Asset List keeps */
+    }
+  });
+  const late = kept.find(r=>r.assign !== pmUser()) || kept[1] || kept[0];   /* keep the SLA filter demo alive */
+  if(late){
+    const d = new Date(TODAY + 'T00:00:00'); d.setDate(d.getDate() - 200);
+    late.plan = d.toISOString().slice(0,10);
+    late.sched = 'Monthly';                    /* overdue by months, not by days */
+  }
+  if(!kept.some(r=>r.plan === TODAY)){
+    const free = kept.find(r=>r !== late) || kept[kept.length-1];
+    if(free) free.plan = TODAY;                  /* the Today tab keeps one row */
+  }
+  const all = live.concat(kept.filter(r=>!live.includes(r)));
+  PM_ROWS.length = 0;
+  all.forEach(r=>PM_ROWS.push(r));
+  PM_BOOK.clear(); PM_ROWS.forEach(r=>PM_BOOK.add(r.id));
+  pmReorder();
+  if(STATE) STATE.pmSeeded = true;      /* done for good — the list is the client's from here */
+  try{ storeSoon(); }catch(err){}       /* the marker is saved with the next snapshot */
+  return kept.length;
+}

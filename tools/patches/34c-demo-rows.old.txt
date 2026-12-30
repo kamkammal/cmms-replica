@@ -1,0 +1,15 @@
+  for(let i=rows.length;i<AL_TOTAL;i++){
+    const pre = AL_PRE[i % AL_PRE.length], lvl = AL_LEVELS[(i*3) % AL_LEVELS.length];
+    const no = pre + '-' + lvl + '-' + (((i*17) % 89) + 10) + ((i%5===0) ? '-' + ['ANCHOR','RETAIL','DEPT','MALL'][i%4] : '');
+    rows.push({
+      no, name:no,
+      sec: AL_SECS[(i*5) % AL_SECS.length],
+      loc: AL_LOCS[(i*7) % AL_LOCS.length],
+      site: AL_SITE_CYCLE[(i*3) % AL_SITE_CYCLE.length],
+      grp: AL_GROUPS[(i*5) % AL_GROUPS.length],
+      upd: new Date(Date.parse('2026-12-05T00:00:00') - (20 + ((i*7) % 3000)) * 86400000).toISOString().slice(0,10),
+      st: (i % 23 === 0) ? 'INACTIVE' : 'ACTIVE',
+      badge: i % 211 === 7 ? 'Under PM' : (i % 113 === 3 ? 'Faulty' : ''),
+      pm: (i*7) % 43, cm: (i*3) % 8, real:false
+    });
+  }

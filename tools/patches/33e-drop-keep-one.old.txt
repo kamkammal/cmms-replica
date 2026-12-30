@@ -1,0 +1,23 @@
+/* round 85 — the demo list keeps a single asset per system site; every other number still
+   resolves, because the registers and the detail pages read from ASSETS / the number itself. */
+function alKeepOnePerSite(rows){
+  const best = new Map();
+  const rank = r => (r.real ? 2 : 0) + (r.st === 'ACTIVE' ? 1 : 0);
+  rows.forEach(r=>{
+    const k = r.site || 'OTHER';
+    const cur = best.get(k);
+    if(!cur || rank(r) > rank(cur)) best.set(k, r);
+  });
+  const keep = new Set(best.values());
+  const out = rows.filter(r=>keep.has(r));
+  /* keep one In-Active row and one flagged row in the demo so those two controls still have content */
+  if(!out.some(r=>r.st === 'INACTIVE')){
+    const other = out.find(r=>!r.site) || out[out.length-1];
+    if(other) other.st = 'INACTIVE';
+  }
+  if(!out.some(r=>r.badge === 'Faulty')){
+    const flagged = out.find(r=>r.st === 'ACTIVE' && r.badge !== 'Under PM');
+    if(flagged) flagged.badge = 'Faulty';
+  }
+  return out;
+}

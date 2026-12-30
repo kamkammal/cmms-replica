@@ -9,7 +9,6 @@
  *   public/assets/app.js               patched bundle
  *   public/assets/app.css              mcube.css + standalone shell
  *   public/index.html                  the SPA shell (from templates/app.php)
- *   public/demo.html                   the same app with CLOUD.mode = 'off'
  *
  * Every patch is asserted: if M-CUBE ships 1.52.0 and a seam has moved, the build
  * fails loudly instead of silently producing a half-patched app.
@@ -240,10 +239,18 @@ replacePair('New Asset: Add checks both fields before writing', '32b-an-add');
 replacePair('Edit Asset: Update checks both fields, ignoring the asset itself', '32c-an-update');
 
 /* ---- 33. the list must show every asset in the register ---- */
-replacePair('Assets list: the demo rows are only trimmed on a demo workspace', '33b-trim-guard');
+replacePair('Assets list: the demo trim is deleted outright', '33b-trim-guard');
+replacePair('Assets list: the one-per-site helper goes with it', '33e-drop-keep-one');
 replacePair('Assets list: a row is put back for every asset missing from the list', '33c-heal-rows');
-replacePair('Assets list: healing runs on boot, right after the trim', '33d-boot-heal');
-replacePair('Assets list: remember which numbers shipped as the seed', '33a-seed-nos');
+replacePair('Assets list: boot heals the list instead of trimming it', '33d-boot-heal');
+
+/* ---- 34. the demo scaffolding goes: no PM trim, no invented rows, no demo.html ---- */
+replacePair('Preventive: the one-per-site demo trim is deleted', '34a-pm-trim');
+replacePair('Preventive: boot no longer calls it', '34b-pm-boot');
+replacePair('Assets list: the 12,587 invented rows are no longer generated', '34c-demo-rows');
+replacePair('Assets list: the invented total goes with them', '34d-al-total');
+replacePair('Assets list: … and out of the module exports', '34e-al-total-export');
+replacePair('Preventive: the 6,556 invented rows are no longer generated', '34f-demo-pm-rows');
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */
@@ -436,8 +443,7 @@ write(path.join(root, 'public/assets/app.css'), css);
 write(
   path.join(root, 'public/assets/config.js'),
   `/* Deployment switches, loaded before app.js.
-   mode: 'on'  → the Worker/R2 backend (this file)
-   mode: 'off' → browser-only demo (see demo.html) */
+   mode: 'on'  → the Worker/R2 backend (the only mode this build ships) */
 window.MCUBE_CLOUD = { mode: 'on', api: '/api' };
 `,
 );
@@ -472,23 +478,5 @@ const indexHtml = shell
   );
 
 write(path.join(root, 'public/index.html'), indexHtml);
-
-/* -------------------------------------------------------------- demo.html */
-/* the same app with no server at all: everything inlined so it opens from a
-   file:// path or a sandboxed preview with no network */
-
-const demoCss = css;
-const demoConfig = `window.MCUBE_CLOUD = { mode: 'off' };`;
-const demoHtml = shell
-  .replace('<title>M-CUBE CMMS</title>', '<title>M-CUBE CMMS — offline demo</title>')
-  .replace('<!--MCUBE HEAD-->', `<style>\n${demoCss}\n</style>`)
-  .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
-  .replace(
-    '<!--MCUBE SCRIPTS-->',
-    `<script>\n${demoConfig}\n</script>\n<script>\n${tplData}\n</script>\n<script>\n${js}\n</script>`,
-  )
-  .replace('<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">\n', '');
-
-write(path.join(root, 'public/demo.html'), demoHtml);
 
 console.log(`\n${report.length} patches applied cleanly.`);

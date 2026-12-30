@@ -276,8 +276,8 @@ Notes for this mode:
 1. **Keep `SESSION_SECRET`.** Losing it signs everyone out (nothing else is lost). Changing
    it does the same. Replacing `ADMIN_PASSWORD` later does **not** change your real
    password — that lives in R2 now.
-2. **`public/demo.html` is a server-less demo** with the old `Temp@2026` login. Delete the
-   file and redeploy if you don't want it reachable.
+2. **There is no demo page any more.** The build used to emit a server-less `public/demo.html`
+   with the old `Temp@2026` login; it is gone, so there is nothing extra to hide or delete.
 
 Working locally before deploying: `npm run dev` (http://localhost:8787, `admin` /
 `M-Cube@2026`), or `npm run dev:watch` to reload on edits. Add `--reset` to wipe local data.

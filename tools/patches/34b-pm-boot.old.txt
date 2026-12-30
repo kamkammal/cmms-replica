@@ -1,0 +1,1 @@
+    try{ pmTrimRowsOnce(); }catch(err){}  // the demo register is shaped once, then left alone

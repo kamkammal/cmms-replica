@@ -1,0 +1,27 @@
+  const TOTAL = 6572;
+  for(let i=rows.length; i<TOTAL; i++){
+    const st = PM_ST_CYCLE[i % PM_ST_CYCLE.length];
+    const grp = PM_GRPS[i % PM_GRPS.length];
+    const pre = ['FCU','AHU','CHWP','CT','SU','PAHU','CU','HX'][i % 8];
+    let plan;
+    if(i % 97 === 0) plan = TODAY;                                   // a slice scheduled today
+    else {
+      const d = new Date(Date.parse('2026-11-15T00:00:00') + ((i * 7) % 62) * 86400000);
+      plan = d.toISOString().slice(0,10);
+    }
+    rows.push({
+      id:'pm'+(i+1),
+      no:'PM-'+String(10 + (i % 89)).padStart(2,'0')+'-'+String(38296 + i).padStart(6,'0'),
+      st, plan,
+      site: PM_SITES[i % PM_SITES.length],
+      loc: PM_LOCS[i % PM_LOCS.length],
+      sec: PM_SECS[i % PM_SECS.length],
+      grp,
+      asset: i % 5 === 0
+        ? ['Isolation ED','HR Department','Meeting Room A','Store Room','Pantry','Reception'][i % 6]
+        : pre + '-' + ['TE','TA','TB','TC'][i % 4] + '-L' + (1 + (i % 12)) + '-PW' + (1 + (i % 4)) + '-' + (10 + (i % 89)),
+      sched: PM_SCHEDS[i % PM_SCHEDS.length],
+      assign: PM_TECHS[i % PM_TECHS.length],
+      sla:'', time:'', reason:''
+    });
+  }

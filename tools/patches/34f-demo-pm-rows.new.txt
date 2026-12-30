@@ -1,0 +1,2 @@
+  /* the 6,556 invented preventive rows that used to be generated here are gone: the
+     register is the sixteen seeded rows plus whatever the client creates */

@@ -363,8 +363,8 @@ npx wrangler r2 object get YOUR-BUCKET-NAME/workspaces/default/state.json.gz --f
 Restore by putting the same file back. (Windows has no `date` command like Linux, so
 type the date yourself — that's why it's spelled out here.)
 
-**Hide the offline demo page** if you don't want it publicly reachable:
-delete `public\demo.html`, then `npm run deploy` again.
+**The offline demo page is gone.** The build no longer emits `public/demo.html`, so there is
+nothing to hide — `npm run deploy` is enough.
 
 **Your own address later:** Cloudflare dashboard → **Workers & Pages** → `mcube-cmms` →
 **Settings** → **Domains & Routes** → **Add** → **Custom domain**. Free. Your old

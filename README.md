@@ -160,8 +160,9 @@ for one-offs.
 
 ## Starting from a clean sheet
 
-The app ships with a demo company inside it (9 staff, 27 work orders, 15 assets, documents,
-logs). `tools/seed.mjs` empties those business lists while leaving everything on the
+The app ships with a small seeded company inside it (9 staff, 27 work orders, 15 assets,
+documents, logs) — the last of the demo scaffolding; `tools/seed.mjs` empties it whenever you
+want a blank workspace. `tools/seed.mjs` empties those business lists while leaving everything on the
 Settings screens intact, and optionally loads your own staff from a CSV or JSON file:
 
 ```bash
@@ -233,8 +234,8 @@ signed out, so "log out" on a shared machine really does leave nothing behind.
   `Cf-Access-Authenticated-User-Email` header, stores no passwords and burns no hashing CPU.
   Roles come from `ADMIN_EMAILS`; `STAFF_MAP` ties an email to a staff-register row.
   Keep `AUTH_MODE=password` if Access is ever removed — otherwise nothing gates the site.
-* Don't deploy `public/demo.html` publicly if the demo entrance would confuse your team;
-  it is a server-less demo of the same bundle (demo data only, no real workspace).
+* The build no longer produces `public/demo.html` — one app, one entrance, the Worker
+  backend only.
 
 ## Operations
 
@@ -296,7 +297,6 @@ src/util.js         json/gzip/cookie/base64 helpers
 public/index.html   the app shell (generated from the plugin's templates/app.php)
 public/assets/      app.js (patched bundle), tpl-data.js (sheet master data),
                     app.css, config.js, favicon.svg
-public/demo.html    the same bundle with no server, for offline demos
 
 dev/server.mjs      local dev server: real Worker + disk-backed R2 stand-in
 tools/build-app.mjs the port: 78 asserted patches, vendor → public
@@ -406,22 +406,26 @@ The **Replace Asset List** entry still only closes the menu.
 
 ### Assets that vanished from the list (fixed)
 
-The plugin ships a demo register of 12,587 invented rows and, at the end of boot, calls
+The plugin ships a demo register of 12,587 invented rows and, at the end of boot, called
 `alTrimRowsOnce()` — "the demo list keeps a single asset per system site" — which cut the
-list down to five rows. On the demo that is a tidy screenshot; on a real workspace it was
-data loss in the UI: past 40 rows every reload dropped the client's assets out of the list
-while they stayed in the register. The list looked empty, and adding the asset again was
-refused with `already exists`, because the register still had it.
+list down to five rows. On a real workspace that was data loss in the UI: past 40 rows every
+reload dropped the client's assets out of the list while they stayed in the register. The
+list looked empty, and adding the asset again was refused with `already exists`, because the
+register still had it.
 
-Two changes:
+What the build does now:
 
-- **The trim only runs on a demo workspace.** The numbers that ship as the seed are kept in
-  `AL_SEED_NOS`; as soon as the register holds any other number, `alTrimRowsOnce()` does
-  nothing.
-- **`alHealRows()` runs after it on every boot** and puts a row back for every asset in the
-  register that is missing from the list (keeping the register's order, status and acquired
-  date). A workspace that was already damaged repairs itself on the next page load — no
-  delete-and-re-add, no data entered twice.
+- **The trim is deleted** — `alTrimRowsOnce()` and its `alKeepOnePerSite()` helper are gone
+  (patches `33b` / `33e`), as is the Preventive trim `pmTrimRowsOnce()` (`34a` / `34b`).
+  Nothing shapes a register any more.
+- **The invented rows are gone too** (patches `34c`–`34f`): `ASSET_ROWS` is built from the
+  register alone (15 seeded assets instead of 12,587 generated rows), `AL_TOTAL` no longer
+  exists, and the Preventive register keeps its 16 seeded rows instead of generating 6,556.
+- **`public/demo.html` is no longer built** — one app, one entrance, the Worker backend only.
+- **`alHealRows()` runs on every boot** (patches `33c` / `33d`) and puts a row back for every
+  asset in the register that is missing from the list (keeping the register's order, status
+  and acquired date). A workspace that was already damaged repairs itself on the next page
+  load — no delete-and-re-add, no data entered twice.
 
 The invariant to trust: **every asset in the register has a row in the list**, so the list,
 the export and the duplicate check always talk about the same assets.

@@ -1,0 +1,2 @@
+/* The demo shaping that used to live here — "one preventive per system site" — is gone:
+   a real register is never collapsed. */

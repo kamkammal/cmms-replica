@@ -1,6 +1,4 @@
-function alTrimRowsOnce(){
-  if(typeof ASSET_ROWS === 'undefined' || ASSET_ROWS.length <= 40) return 0;   /* already a tidy list */
-  /* the demo list is only shaped while it is still the demo. Once the workspace holds
-     assets of its own, every row stays: trimming them hid the client's assets from the
-     list while they stayed in the register, so the only answer was "already exists". */
-  if(typeof AL_SEED_NOS !== 'undefined' && ASSETS.some(a=>a && a.no && !AL_SEED_NOS.has(a.no))) return 0;
+/* The demo trim that used to live here — "the demo list keeps a single asset per system
+   site" — is gone: it collapsed a real register to five rows and left the client's assets
+   unlisted while they stayed in ASSETS. The list now shows exactly what the register
+   holds, and alHealRows() below keeps the two in step. */

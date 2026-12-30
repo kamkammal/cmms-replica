@@ -5,8 +5,8 @@
    build authenticates against the Worker (/api/auth/login): PBKDF2 on the server,
    an HttpOnly signed session cookie, and nothing about a password in the browser.
 
-   CLOUD.mode === 'off' keeps the plugin's demo sign-in so this build can still be
-   opened as a no-server demo (public/demo.html). */
+   CLOUD.mode === 'off' still falls back to the plugin's own sign-in path, but this
+   build ships with the Worker backend only. */
 const AUTH_TEMP_PW = 'Temp@2026';
 const AUTH = { user:'', temp:false, pwd:{}, at:'', ghost:null };
 

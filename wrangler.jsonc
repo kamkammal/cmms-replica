@@ -6,7 +6,7 @@
   "main": "src/index.js",
   "compatibility_date": "2025-10-08",
 
-  // the app itself: index.html, assets/app.js, assets/app.css, demo.html
+  // the app itself: index.html, assets/app.js, assets/app.css
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -17,7 +17,7 @@
     //                  and security headers (deep links are hash routes, so the path is
     //                  always "/" — e.g. https://site/#/assets/list)
     //  • "/api/*"    → the API
-    // Everything else (/assets/app.js, /assets/app.css, /demo.html) is served straight
+    // Everything else (/assets/app.js, /assets/app.css) is served straight
     // from the asset layer, which is free and needs no Worker invocation.
     // On older wrangler, replace this array with: "run_worker_first": true
     "run_worker_first": ["/", "/api/*"]
