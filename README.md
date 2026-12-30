@@ -404,6 +404,27 @@ browser's `DecompressionStream` for deflate — no dependency, CSP still `script
 Import is idempotent: running the same file twice adds nothing the second time.
 The **Replace Asset List** entry still only closes the menu.
 
+### One asset, one number, one name
+
+Both fields are unique in the register, and neither may contain a quote or a bracket
+(`"` `'` `(` `)` `[` `]` `{` `}`) — those characters travel in the address bar and in every
+export, and one row named `"SU-A-01" (Must be unique)` was enough to make an asset that
+could not be opened or deleted.
+
+- **New Asset → Add** checks before anything is written: a duplicate Asset No, a duplicate
+  Asset Name or a forbidden character **marks the field it belongs to** (red field, the
+  reason underneath — `Already used by SUNWAY-AHU-999`, `Remove the quote or bracket: (`)
+  and the page stays put with the note at the bottom. Nothing is added.
+- **Edit Asset → Update** runs the same check, ignoring the asset itself, so re-saving an
+  asset under its own number and name still works.
+- **Import → Add Asset In Bulk** never argues with the file: a row whose Asset No **or**
+  Asset Name already exists (in the list, or earlier in the same file) is ignored and
+  counted as `already existed`; a row carrying a quote or bracket is skipped and the toast
+  names the row and the character. Only the clean rows are written.
+
+Names and numbers already in the register are untouched — an old row with quotes can still
+be opened and deleted (see below).
+
 ### An asset number with `"` `(`, a space or a `/` used to be un-deletable
 
 The Asset No travels in the address bar (`#/asset/<number>`), and the router handed the

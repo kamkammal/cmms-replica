@@ -1,0 +1,3 @@
+  const clash = ASSETS.some(a=>a.no.toLowerCase()===no.toLowerCase() && a.no!==oldNo)
+    || (typeof ASSET_ROWS !== 'undefined' && ASSET_ROWS.some(r=>r.no.toLowerCase()===no.toLowerCase() && r.no!==oldNo));
+  if(clash){ toast('Asset No. "'+no+'" already exists — use a unique number.'); return; }

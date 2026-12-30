@@ -233,6 +233,11 @@ replacePair('Assets: decode the asset number in the route (detail, edit, logs, s
 replacePair('Assets: the Detail crumb does not encode an encoded number twice', '31c-crumb');
 replacePair('Assets: Delete matches the register loosely and saves', '31d-delete-asset');
 replaceOnce('decodeSeg helper', "let lastRoute = {mod:'dashboard', sec:'overview', param:null};", patch('31a-decode-seg.new.txt').trimEnd());
+
+/* ---- 32. an asset may not be named with quotes or brackets, and may not repeat ---- */
+replacePair('New Asset: quotes/brackets refused, a duplicate marks the field it matches', '32a-an-checks');
+replacePair('New Asset: Add checks both fields before writing', '32b-an-add');
+replacePair('Edit Asset: Update checks both fields, ignoring the asset itself', '32c-an-update');
 js = js + patch('28z-assets-io.js.txt');
 
 /* the four master lists now come from the sheet, not from the bundle */

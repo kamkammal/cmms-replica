@@ -1,0 +1,9 @@
+  const no = v('no').trim(), name = v('name').trim();
+  /* duplicates and impossible characters are caught before anything is written — the
+     field that matches an existing asset is marked, and no row is added */
+  const why = anCheckAsset(no, name, '');
+  if(why){
+    const note = document.getElementById('anMiss');
+    if(note){ note.textContent = why + ' — nothing was added.'; note.style.color = '#b4291f'; }
+    return;
+  }

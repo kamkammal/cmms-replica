@@ -1,0 +1,61 @@
+/* ---------------- what an asset may be called, and whether it is already here ---------------- */
+/* Asset No. and Asset Name travel in the address bar and in every export, so a quote or
+   a bracket is refused: one row named  "SU-A-01" (Must be unique)  was enough to make an
+   asset that could not be opened or deleted. */
+const AN_BAD = /["'()\[\]{}]/;
+function anBadChar(v){ const m = String(v == null ? '' : v).match(AN_BAD); return m ? m[0] : ''; }
+function anKey(v){ return String(v == null ? '' : v).trim().toLowerCase(); }
+/* the register, plus the real rows of the list — a sample row is not an asset */
+function anRegister(){
+  const out = ASSETS.slice();
+  if(typeof ASSET_ROWS !== 'undefined')
+    ASSET_ROWS.forEach(r=>{ if(r && r.real && !out.some(a=>a.no===r.no)) out.push({no:r.no, name:r.name || ''}); });
+  return out;
+}
+/* which of the two fields is taken, and by which asset number */
+function anDuplicates(no, name, ignoreNo){
+  const reg = anRegister().filter(a=>!(ignoreNo && anKey(a.no) === anKey(ignoreNo)));
+  const dup = {no:'', name:''};
+  if(String(no || '').trim()){
+    const hit = reg.find(a=>anKey(a.no) === anKey(no));
+    if(hit) dup.no = hit.no;
+  }
+  if(String(name || '').trim()){
+    const hit = reg.find(a=>a.name && anKey(a.name) === anKey(name));
+    if(hit) dup.name = hit.no;
+  }
+  return dup;
+}
+/* the field itself is marked, not just the note at the bottom of the page */
+function anMarkField(key, msg){
+  const el = document.querySelector('[data-an="' + key + '"], [data-combo-inp="' + key + '"]');
+  if(!el) return;
+  el.classList.add('an-bad');
+  el.setAttribute('aria-invalid', 'true');
+  const host = el.parentNode;
+  if(!host) return;
+  let tip = host.querySelector('.an-err');
+  if(!tip){ tip = document.createElement('div'); tip.className = 'an-err'; host.appendChild(tip); }
+  tip.textContent = msg;
+}
+function anClearMarks(){
+  document.querySelectorAll('.an-bad').forEach(el=>{ el.classList.remove('an-bad'); el.removeAttribute('aria-invalid'); });
+  document.querySelectorAll('.an-err').forEach(el=>el.remove());
+}
+/* '' when the asset may be written; otherwise the fields are marked and the reason returned */
+function anCheckAsset(no, name, ignoreNo){
+  anClearMarks();
+  const badNo = anBadChar(no), badName = anBadChar(name), dup = anDuplicates(no, name, ignoreNo);
+  if(badNo)   anMarkField('no',   'Remove the quote or bracket: ' + badNo);
+  if(badName) anMarkField('name', 'Remove the quote or bracket: ' + badName);
+  if(dup.no)   anMarkField('no',   'Already used by ' + dup.no);
+  if(dup.name) anMarkField('name', 'Already used by ' + dup.name);
+  const parts = [];
+  if(badNo)   parts.push('Asset No. cannot contain quotes or brackets (' + badNo + ')');
+  if(badName) parts.push('Asset Name cannot contain quotes or brackets (' + badName + ')');
+  if(dup.no)   parts.push('Asset No. is already used by ' + dup.no);
+  if(dup.name) parts.push('Asset Name is already used by ' + dup.name);
+  return parts.join(' · ');
+}
+
+function anAddAsset(){

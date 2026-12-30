@@ -1,0 +1,6 @@
+  const no = v('no').trim();
+  if(ASSETS.some(a=>a.no.toLowerCase()===no.toLowerCase())){
+    const note = document.getElementById('anMiss');
+    if(note){ note.textContent = 'Asset No. "'+no+'" already exists — use a unique number.'; note.style.color = '#b4291f'; }
+    return;
+  }

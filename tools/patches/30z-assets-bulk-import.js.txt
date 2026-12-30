@@ -305,8 +305,16 @@ async function ieBulkRun(file){
   }
   var top = own ? header + 1 : Math.max(header + 1, 2);
 
-  var have = {};
-  ASSETS.forEach(function(a){ have[String(a.no).toLowerCase()] = 1; });
+  /* the register, keyed by number and by name — a row that matches either is ignored */
+  var have = {}, haveName = {};
+  ASSETS.forEach(function(a){
+    have[anKey(a.no)] = 1;
+    if(a.name) haveName[anKey(a.name)] = 1;
+  });
+  if(typeof ASSET_ROWS !== 'undefined')
+    ASSET_ROWS.forEach(function(x){
+      if(x && x.real){ have[anKey(x.no)] = 1; if(x.name) haveName[anKey(x.name)] = 1; }
+    });
   var added = 0, skipped = 0, dupes = 0, firstSkip = '';
 
   for(var r = top; r < table.length; r++){
@@ -321,10 +329,23 @@ async function ieBulkRun(file){
       if(!missing && !String(v[req[0]] || '').trim()) missing = req[1];
     });
     if(missing){ skipped++; if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + missing + ' is blank'; continue; }
-    if(have[v.no.toLowerCase()]){ dupes++; continue; }
+
+    /* quotes and brackets are refused here too: an asset named with them could not be
+       opened or deleted from the address bar */
+    var badNo = anBadChar(v.no), badName = anBadChar(v.name);
+    if(badNo || badName){
+      skipped++;
+      if(!firstSkip) firstSkip = 'row ' + (r + 1) + ' — ' + (badNo ? 'Asset No' : 'Asset Name')
+        + ' has a quote or bracket (' + (badNo || badName) + ')';
+      continue;
+    }
+
+    /* already in the list, by number or by name → ignored */
+    if(have[anKey(v.no)] || (v.name && haveName[anKey(v.name)])){ dupes++; continue; }
 
     ieAddAsset(v);
-    have[v.no.toLowerCase()] = 1;
+    have[anKey(v.no)] = 1;
+    if(v.name) haveName[anKey(v.name)] = 1;
     added++;
   }
 

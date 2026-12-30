@@ -2476,3 +2476,7 @@ html, body {
   color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .ex-pill:hover { background: var(--surface-2); }
 .ex-pill.on { background: #12a396; border-color: #0f958a; color: #fff; }
+
+/* New Asset / Edit Asset — a field that cannot be saved is marked where it is */
+.an-bad{border-color:#d64545 !important;box-shadow:0 0 0 3px rgba(214,69,69,.12) !important;background:#fff7f7 !important}
+.an-err{color:#b4291f;font-size:11.5px;font-weight:600;margin-top:5px;line-height:1.35}
