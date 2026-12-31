@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 128
+   Patches applied: 130
    · cloud layer
    · server auth
    · sign-in note
@@ -95,6 +95,8 @@
    · Filter fields: Preventive filters the asset number
    · Filter fields: Preventive chip shows the asset number
    · Filter fields: Corrective filters the asset number
+   · Assets > List tabs look like the other registers
+   · Assets > List table band
    · Asset links: dashboard search result
    · Asset links: work order detail dash
    · Asset links: PM warning line
@@ -7796,7 +7798,7 @@ function alTableHtml(){
   const sortIcon = ALV.sort==='asc' ? '&#8593;' : ALV.sort==='desc' ? '&#8595;' : '&#8597;';
   const badge = b => b==='Under PM' ? `<div class="al-badge pm"><span class="dot"></span>Under PM</div>`
                    : b==='Faulty' ? `<div class="al-badge faulty"><span class="dot"></span>Faulty</div>` : '';
-  return `<div class="tbl-wrap"><table class="tbl al-tbl"><thead><tr>
+  return `<div class="tbl-wrap"><table class="tbl teal pm-tbl al-tbl"><thead><tr>
       <th style="width:34px"><input type="checkbox" data-act="al-check-all"${allSel?' checked':''}></th>
       <th style="width:42px">#</th>
       <th style="width:130px">Asset No.</th>
@@ -7849,11 +7851,16 @@ function alPageBody(){
   return `<div class="card" id="alWrap">
     <div class="al-bar">
       <div class="al-left">
-        <button class="al-pill ${ALV.tab==='all'?'on':''}" data-act="al-tab" data-t="all">All</button>
-        <button class="al-pill ${ALV.tab==='active'?'on':''}" data-act="al-tab" data-t="active">Active</button>
-        <button class="al-pill ${ALV.tab==='inactive'?'on':''}" data-act="al-tab" data-t="inactive">Inactive</button>
+        <div class="pm-pills">
+          <button class="pm-pill ${ALV.tab==='all'?'on':''}" data-act="al-tab" data-t="all">
+            All <span class="pm-cnt">${alPillCount('all')}</span></button>
+          <button class="pm-pill ${ALV.tab==='active'?'on':''}" data-act="al-tab" data-t="active">
+            Active <span class="pm-cnt">${alPillCount('active')}</span></button>
+          <button class="pm-pill ${ALV.tab==='inactive'?'on':''}" data-act="al-tab" data-t="inactive">
+            Inactive <span class="pm-cnt">${alPillCount('inactive')}</span></button>
+        </div>
         <div class="al-menu-wrap">
-          <button class="al-listbtn ${ALV.site?'on':''}" data-act="al-menu">${icon('filter','i')}<span>List</span>${icon('chev','i')}</button>
+          <button class="pm-pill status al-listbtn ${ALV.site?'on':''}" data-act="al-menu">${icon('filter','i')}<span>List</span>${icon('chev','i')}</button>
           ${alMenuHtml()}
         </div>
       </div>
@@ -16294,6 +16301,24 @@ document.addEventListener('click', function(ev){
   refreshAl();
   toast('Filter removed');
 }, true);
+/* ================= Assets > List — the numbers on the All / Active / Inactive pills ===== */
+/* Preventive and Corrective show how many rows sit behind each tab. The Asset list now
+   does too, counted on the register *after* the site, location, section and search filters
+   and *before* the tab itself — otherwise every pill would only ever count itself.
+
+   alRows() reads ALV.tab, so the tab is parked on "all" for the one synchronous read and
+   put straight back; nothing else runs in between. */
+
+function alPillCount(tab){
+  if(typeof ALV === 'undefined' || !ALV) return 0;
+  var keep = ALV.tab;
+  ALV.tab = 'all';
+  var base = alRows();
+  ALV.tab = keep;
+  if(tab === 'active')   return base.filter(function(r){ return r.st === 'ACTIVE'; }).length;
+  if(tab === 'inactive') return base.filter(function(r){ return r.st === 'INACTIVE'; }).length;
+  return base.length;
+}
 /* ============================================================
    Assets > List: Import / Export menu
 

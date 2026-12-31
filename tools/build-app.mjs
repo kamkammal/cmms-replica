@@ -229,6 +229,7 @@ js = js + patch('30z-assets-bulk-import.js.txt');
 js = js + patch('35z-assets-replace.js.txt');
 js = js + patch('42z-filter-dialog.js.txt');
 js = js + patch('44a-al-chips.js.txt');
+js = js + patch('45c-al-pills.js.txt');
 
 /* ---- 42. Filter: one centred dialog (Filter -> Apply Filter) for the three lists ---- */
 replacePair('Filter dialog: Assets > List opens it', '42a-al-filter-open');
@@ -254,6 +255,11 @@ replaceOnce('Assets > List shows the Filtered Values chips', '    <div class="al
 replacePair('Filter fields: Preventive filters the asset number', '44b-pm-base');
 replacePair('Filter fields: Preventive chip shows the asset number', '44c-pm-chips');
 replacePair('Filter fields: Corrective filters the asset number', '44d-cm-filtered');
+
+/* ---- 45. Assets > List wears the same clothes as Preventive / Corrective: the tab group
+        with counts and the light-blue menu button, and the emerald table band ---- */
+replacePair('Assets > List tabs look like the other registers', '45a-al-bar');
+replacePair('Assets > List table band', '45b-al-table');
 
 /* ---- 41. every asset link carries the number percent-encoded, so a number or a name
         with a bracket, a space or a slash still opens the right asset ---- */

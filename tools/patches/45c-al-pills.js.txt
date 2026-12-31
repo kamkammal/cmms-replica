@@ -1,0 +1,18 @@
+/* ================= Assets > List — the numbers on the All / Active / Inactive pills ===== */
+/* Preventive and Corrective show how many rows sit behind each tab. The Asset list now
+   does too, counted on the register *after* the site, location, section and search filters
+   and *before* the tab itself — otherwise every pill would only ever count itself.
+
+   alRows() reads ALV.tab, so the tab is parked on "all" for the one synchronous read and
+   put straight back; nothing else runs in between. */
+
+function alPillCount(tab){
+  if(typeof ALV === 'undefined' || !ALV) return 0;
+  var keep = ALV.tab;
+  ALV.tab = 'all';
+  var base = alRows();
+  ALV.tab = keep;
+  if(tab === 'active')   return base.filter(function(r){ return r.st === 'ACTIVE'; }).length;
+  if(tab === 'inactive') return base.filter(function(r){ return r.st === 'INACTIVE'; }).length;
+  return base.length;
+}

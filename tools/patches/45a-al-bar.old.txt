@@ -1,0 +1,9 @@
+      <div class="al-left">
+        <button class="al-pill ${ALV.tab==='all'?'on':''}" data-act="al-tab" data-t="all">All</button>
+        <button class="al-pill ${ALV.tab==='active'?'on':''}" data-act="al-tab" data-t="active">Active</button>
+        <button class="al-pill ${ALV.tab==='inactive'?'on':''}" data-act="al-tab" data-t="inactive">Inactive</button>
+        <div class="al-menu-wrap">
+          <button class="al-listbtn ${ALV.site?'on':''}" data-act="al-menu">${icon('filter','i')}<span>List</span>${icon('chev','i')}</button>
+          ${alMenuHtml()}
+        </div>
+      </div>

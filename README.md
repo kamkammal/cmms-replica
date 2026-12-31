@@ -475,6 +475,20 @@ squeezed into the space left under it:
 - Choosing an **Asset Section** fills **Asset Location** with that section's location (and, as
   before, fills the site). If Location already holds values the pick leaves it alone.
 
+### Assets > List is dressed like the other two registers
+
+- **All / Active / Inactive** sit in one segmented tab group (`pm-pills`), the open tab filled
+  teal with its count in the same round badge Preventive and Corrective use. The counts are the
+  register *after* the site, location, section and search filters and *before* the tab itself, so
+  All is always Active + Inactive and the numbers follow whatever the Filter dialog is doing.
+- **List** (the site menu) is the light-blue menu button, like the **Status** button on the other
+  two lists, and turns teal while a site is chosen.
+- The table wears the same dress as the other two: emerald header band with white uppercase
+  column names, identical cell padding / font size, and a **45 px row height** so the borders sit
+  at the same rhythm down the list. The `Under PM` / `Faulty` badge moved onto the Asset No. line,
+  which is what had been making those rows two lines taller. Column names and the Last Update
+  sort are unchanged. (`45a-al-bar`, `45b-al-table` patch pairs, `45c-al-pills.js.txt`).
+
 ### Import → Replace Asset List
 
 Same file picker, same reading rules (row 3, column B, the six mandatory values, no straight

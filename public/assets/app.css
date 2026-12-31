@@ -2508,3 +2508,29 @@ html, body {
    takes the same 16px inset the toolbar and the search row above it use — without this it
    hugged the card's left edge and looked mis-aligned next to the pills ---- */
 #alWrap .pm-fv{padding:0 16px 10px}
+
+/* ---- Assets > List: the same table dress as Preventive / Corrective — emerald header
+   band, white header text, and identical cell padding so the row borders sit at the same
+   rhythm in all three registers ---- */
+#alTable .al-tbl th { font-size: 9.5px; padding: 7px 7px; }
+#alTable .al-tbl td { font-size: 10.8px; padding: 6px 6px; }
+#alTable .al-tbl thead th .ar { color: rgba(255,255,255,.85); }
+#alTable .al-tbl .al-sortbtn { color: inherit; }
+#alTable .al-tbl .al-sortbtn:hover { color: #fff; }
+#alTable .al-tbl .al-sort { color: #fff; opacity: .75; }
+#alTable .al-tbl .al-sortbtn.on .al-sort { opacity: 1; }
+
+/* the tab group and the List button follow the Preventive / Corrective tab bar */
+.al-left .pm-pills { flex-wrap: nowrap; }
+.al-left .pm-pill { font-size: 12px; padding: 6px 11px; }
+.al-left .pm-pill.al-listbtn { border-radius: 8px; }
+.al-left .pm-pill.status { background: #e8f0fe; color: #1c4c8f; border-color: #cfe0f5; }
+.al-left .pm-pill.status.on { background: #12a396; border-color: #0e8d82; color: #fff; }
+.al-left .pm-pill.status.on .pm-cnt { background: rgba(255,255,255,.26); color: #fff; }
+
+/* one row rhythm: every Asset row is the height of a Corrective row (45px), so the borders
+   line up the same way down the list — the Under PM / Faulty badge stays on the number's
+   line instead of pushing the row two lines tall */
+#alTable .al-tbl tbody td { height: 45px; }
+#alTable .al-tbl tbody td:nth-child(3) { white-space: nowrap; }
+#alTable .al-tbl .al-badge { margin-top: 0; margin-left: 6px; padding: 2px 7px; }
