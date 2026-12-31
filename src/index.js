@@ -43,7 +43,7 @@ async function api(request, env, url) {
 
   if (path === '/api/health') {
     const hasBucket = !!(env.STATE_BUCKET && typeof env.STATE_BUCKET.get === 'function');
-    return json({ ok: true, service: 'mcube-cmms', build: 'list-dress-3', storage: hasBucket ? 'r2' : 'missing', time: new Date().toISOString() });
+    return json({ ok: true, service: 'mcube-cmms', build: 'list-dress-4', storage: hasBucket ? 'r2' : 'missing', time: new Date().toISOString() });
   }
 
   // the sign-in handshake is the only part of the API that runs unauthenticated

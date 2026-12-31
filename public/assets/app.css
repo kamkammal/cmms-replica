@@ -2706,3 +2706,12 @@ html, body {
 
 /* the bulk row under the Forecast table draws a line too, and the same 16px holds it */
 #view .fc-bulk { margin-left: 16px; margin-right: 16px; }
+
+/* ---- and the register never sits ON the panel, only in it ---------------------
+   A card that carries a title bar puts 56px above the band for free. The WIR / WCR
+   report cards (and the Asset report) open straight onto the register, so their band
+   was 1px under the panel's top border — welded to it, the same way the sides were
+   before the 16px inset. A register that is the first thing in its card takes the
+   same 16px above and below. ---- */
+#view .lst-card > .tbl-wrap:first-child { margin-top: 16px; }
+#view .lst-card > .tbl-wrap:last-child { margin-bottom: 16px; }

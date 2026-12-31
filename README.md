@@ -78,15 +78,15 @@ never change); nothing at runtime reads them, and `node tools/build-app.mjs` sti
 Build both zips with:
 
 ```powershell
-node tools/ship.mjs 51 --full                                   # update-51.zip + full.zip
-node tools/ship.mjs 51 --patch-rounds 50                        # a delivery that only fixes round 50
+node tools/ship.mjs 52 --full                                   # update-52.zip + full.zip
+node tools/ship.mjs 52 --patch-rounds 50                        # a delivery that only fixes round 50
 ```
 
 **One delivery, one number.** Every zip that goes out carries a round number of its own, even
 when it only repairs what the round before it did — a rebuild never reuses a name you may
 already have in Downloads (which is how a browser ends up saving `…-50 (2).zip` and nobody can
 tell which build is which). The build tag in `src/index.js` moves with it
-(`/assets/app.css?v=list-dress-3`, `/api/health` → `"build":"list-dress-3"`), so the payload
+(`/assets/app.css?v=list-dress-4`, `/api/health` → `"build":"list-dress-4"`), so the payload
 can always be identified without trusting the file name.
 
 `mcube-cmms-full.zip` is the whole project — every patch since round 1, `dev/`, `tools/`,
@@ -527,7 +527,12 @@ dividers — under the title, under the toolbar, over the footer — are dropped
 band and the footer already divide the register; a line that ran edge to edge was the thing
 that made the border look like part of the table.
 
-`public/index.html` references its assets with the build tag (`/assets/app.css?v=list-dress-2`),
+A card that carries a title bar puts its own space above the band; a card that opens straight
+onto the register (the WIR and WCR report cards, the Asset report) gets the same 16px above and
+below, so the emerald bar floats inside the panel on all four sides instead of sitting on its
+top border.
+
+`public/index.html` references its assets with the build tag (`/assets/app.css?v=list-dress-4`),
 so a deploy can never pair a fresh page with the previous stylesheet from the cache.
 
 | Where | Lists |

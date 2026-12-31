@@ -16641,6 +16641,10 @@ function lstDressTable(t){
   if(owner && !owner.padded && wrap0 && wrap0 !== t){
     if(wrap0.style.marginLeft !== '16px') wrap0.style.marginLeft = '16px';
     if(wrap0.style.marginRight !== '16px') wrap0.style.marginRight = '16px';
+    /* a card that opens straight onto the register needs the inset above it too,
+       otherwise the band sits on the panel's top border */
+    const first = owner.card.firstElementChild;
+    if((first === wrap0 || first === t) && wrap0.style.marginTop !== '16px') wrap0.style.marginTop = '16px';
   }
 
   const rows = lstRows(t);
