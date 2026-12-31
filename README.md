@@ -489,6 +489,10 @@ squeezed into the space left under it:
 - The register keeps **16 px side margins** inside the card, the same inset Preventive and
   Corrective get from `.pm-card`, so the emerald band and the footer line up with those two lists
   rather than touching the card's edge.
+- The register **ends the same way** as the other two: a plain `Showing … of … entries` line with
+  a hairline above it (no grey band, no rounded box hanging under the table), the same pagination
+  buttons, and the same 14 px of air before the card closes
+  (`48a-al-foot` / `48b-al-pager` patch pairs).
 - The table wears the same dress as the other two: emerald header band with white uppercase
   column names, identical cell padding / font size, and a **45 px row height** so the borders sit
   at the same rhythm down the list. The `Under PM` / `Faulty` badge moved onto the Asset No. line,

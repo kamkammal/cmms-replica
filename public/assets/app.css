@@ -2546,3 +2546,16 @@ html, body {
 #alWrap #alTable .tbl-wrap { margin: 0 16px; border-radius: 0; }
 #alWrap .al-foot { margin: 0 16px; border: 1px solid var(--line); border-top: 1px solid var(--line-2);
   border-radius: 0 0 7px 7px; }
+
+/* ---- Assets > List: the bottom of the register is the same plain line Preventive and
+   Corrective use (a hairline, no band, no rounded box), and the pagination takes the same
+   button metrics, so all three lists end the same way ---- */
+#alWrap .al-foot { margin: 0 16px; padding: 12px 2px 2px; background: transparent;
+  border: 0; border-top: 1px solid var(--line-2); border-radius: 0;
+  font-size: 12px; color: var(--ink-2); }
+#alWrap .al-foot .pg { gap: 4px; }
+#alWrap .al-pg button { min-width: 30px; height: 30px; padding: 0 9px; font-size: 12px;
+  font-weight: 650; border-radius: 7px; }
+
+/* and the card closes with the same breathing room the other two lists get from .pm-card */
+#alWrap { padding-bottom: 14px; }

@@ -261,6 +261,11 @@ replacePair('Filter fields: Corrective filters the asset number', '44d-cm-filter
 replacePair('Assets > List tabs look like the other registers', '45a-al-bar');
 replacePair('Assets > List table band', '45b-al-table');
 
+/* ---- 48. Assets > List ends like Preventive / Corrective: the plain footer line and the
+        same pagination, instead of a grey rounded band hanging under the register ---- */
+replacePair('Assets > List footer follows Preventive', '48a-al-foot');
+replacePair('Assets > List pagination follows Preventive', '48b-al-pager');
+
 /* ---- 41. every asset link carries the number percent-encoded, so a number or a name
         with a bracket, a space or a slash still opens the right asset ---- */
 replacePair('Asset links: dashboard search result', '41a-asset-link-search');

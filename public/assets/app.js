@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 130
+   Patches applied: 132
    · cloud layer
    · server auth
    · sign-in note
@@ -97,6 +97,8 @@
    · Filter fields: Corrective filters the asset number
    · Assets > List tabs look like the other registers
    · Assets > List table band
+   · Assets > List footer follows Preventive
+   · Assets > List pagination follows Preventive
    · Asset links: dashboard search result
    · Asset links: work order detail dash
    · Asset links: PM warning line
@@ -7825,9 +7827,9 @@ function alTableHtml(){
     </tr>`).join('') : `<tr><td colspan="${showStatus?10:9}"><div class="empty">No asset matches these filters.</div></td></tr>`}
     </tbody></table></div>
     ${alBulkHtml()}
-    <div class="al-foot">
+    <div class="al-foot pm-foot">
       <div>Showing ${rows.length?start+1:0} to ${Math.min(start+ALV.size, rows.length)} of ${rows.length.toLocaleString('en-US')} entries</div>
-      <div class="al-pg">${alPager(pages)}</div>
+      <div class="al-pg pg pm-pg">${alPager(pages)}</div>
     </div>`;
 }
 /* the All list has no bulk status button — the Active / Inactive views do */
