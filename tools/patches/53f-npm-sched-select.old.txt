@@ -1,0 +1,9 @@
+        ${npmFld('Generate Type', `<select class="inp" data-npm="gen">
+          <option value="one" ${oneTime?'selected':''}>One-time</option>
+          <option value="recurring" ${oneTime?'':'selected'}>Recurring</option>
+        </select>`, true, '', 'Recurring writes a maintenance schedule onto the asset instead of a single work order')}
+        ${npmFld('Schedule Type', `<select class="inp${oneTime?' npm-lock':''}" data-npm="sched" ${oneTime?'disabled aria-disabled="true"':''}>
+          ${oneTime
+            ? `<option selected>One Time</option>`
+            : `<option value="">--</option>${NPM_SCHED.map(s=>`<option ${NPM.sched===s?'selected':''}>${esc(s)}</option>`).join('')}`}
+        </select>`, true, oneTime?'Locked to One Time while Generate Type is One-time':'')}

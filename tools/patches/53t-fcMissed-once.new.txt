@@ -1,0 +1,8 @@
+function fcMissedDates(r, t){
+  const out = [];
+  /* a one-time schedule can only ever be missed once */
+  if(r.once || schIsOnce(r.type)){
+    const d = fcRowDueDate(r);
+    return (d && d < t && r.nextISO) ? [r.nextISO] : [];
+  }
+  const step = fcStepOf(r.type);

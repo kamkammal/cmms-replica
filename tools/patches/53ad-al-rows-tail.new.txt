@@ -1,0 +1,18 @@
+    rows = rows.filter(r=>String(pick(r)||'').toLowerCase().includes(q));
+  }
+  return rows;
+}
+/* the active assets with no schedule set — the list behind the No Schedule count */
+function alUnschedBase(){ return ASSET_ROWS.filter(r=>r.st==='ACTIVE' && !alHasSched(r.no)); }
+function alUnschedCount(){ return alFilterRows(alUnschedBase()).length; }
+function alRows(){
+  let rows = AL_UNSCHED ? alUnschedBase() : ASSET_ROWS;
+  if(!AL_UNSCHED){
+    if(ALV.tab==='active')   rows = rows.filter(r=>r.st==='ACTIVE');
+    if(ALV.tab==='inactive') rows = rows.filter(r=>r.st==='INACTIVE');
+    /* the Last Update header is the sort control — it does what Recent used to do */
+    if(ALV.sort==='desc') rows = rows.slice().sort((a,b)=> a.upd < b.upd ? 1 : a.upd > b.upd ? -1 : 0);
+    if(ALV.sort==='asc')  rows = rows.slice().sort((a,b)=> a.upd > b.upd ? 1 : a.upd < b.upd ? -1 : 0);
+  }
+  return alFilterRows(rows);
+}

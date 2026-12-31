@@ -1,0 +1,47 @@
+
+/* ============================================================
+   Round 53 — the settings list is the one source of Schedule Types,
+   a one-time type, and the Unscheduled page behind the No Schedule count.
+   ============================================================ */
+
+/* the Schedule Type values on New PM are the ones Settings → Assets → Schedule Type holds
+   (the same list the Asset Schedule tab reads) — there is no second, hard-coded list */
+function npmSchedNames(){
+  return (typeof schTypeList === 'function' ? schTypeList() : []).map(t=>t.l).filter(Boolean);
+}
+/* the line under the Schedule Type field: a one-time type says what it will do */
+function npmSchedHint(){
+  if(!NPM.sched) return '';
+  return schIsOnce(NPM.sched)
+    ? 'This type is one time only — it generates a single work order and no repeating schedule'
+    : '';
+}
+/* an asset is scheduled when either source holds a schedule for it: the asset's own
+   Schedule tab, or the schedules the Forecast / Schedule list reads */
+function alHasSched(no){
+  if(typeof schCount === 'function' && schCount(no) > 0) return true;
+  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : []).some(s=>s.asset === no);
+}
+/* a one-time schedule is finished once its work order is raised: the forecast row and the
+   asset's schedule item both go, so nothing further is generated for that type */
+function fcRetire(asset, type){
+  const left = (SCH_DATA[asset] || []).filter(x=>x.k !== type);
+  if(left.length) SCH_DATA[asset] = left; else delete SCH_DATA[asset];
+  const i = FC_ROWS.findIndex(r=>r.id === asset + '::' + type);
+  if(i >= 0) FC_ROWS.splice(i, 1);
+  return true;
+}
+
+/* ---------- Assets → Unscheduled ----------
+   The Assets list on the rows that carry no schedule at all: the same card, the same
+   toolbar, the same table and the same footer — a drill-down of the Active tab, not a
+   second list with its own rules. The pills, Generate QR Code and the Import / Export
+   menu are the parts that would not mean anything here, so they are not drawn. */
+var AL_UNSCHED = false;
+function unscheduledPage(){
+  AL_UNSCHED = true;
+  ALV.tab = 'active'; ALV.page = 1; ALV.sel.clear();
+  return pageHead({crumb:['Assets','Unscheduled'], title:'Unscheduled',
+    sub:'Active assets that have no maintenance schedule',
+    body: alPageBody()});
+}

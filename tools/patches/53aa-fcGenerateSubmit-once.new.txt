@@ -1,0 +1,10 @@
+  let made = 0, skipped = 0, retired = 0;
+  hits.forEach(r=>{
+    if(fcPmExists(r)){ skipped++; return; }
+    const row = fcPmFromRow(r);
+    PM_ROWS.unshift(row);
+    pmOrderInsert(row.no);
+    made++;
+    /* a one-time type generates its single work order and no schedule after it */
+    if(r.once || schIsOnce(r.type)){ fcRetire(r.asset, r.type); retired++; }
+  });

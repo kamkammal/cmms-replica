@@ -1,0 +1,21 @@
+      /* 3 — last = the cycle that just passed, next = one frequency on.
+         A one-time type does not roll: its single work order is raised and the
+         schedule retires, so nothing further is generated for it. */
+      const it = (SCH_DATA[r.asset] || []).find(x=>x.k === r.type);   /* the asset schedule follows */
+      if(r.once || schIsOnce(r.type)){
+        r.lastISO = plan; r.last = schDmy(plan);
+        r.nextISO = ''; r.next = '';
+        if(it){ it.last = plan; it.next = ''; }
+        retire.push({asset:r.asset, type:r.type});
+        out.rolled++;
+        alogAdd(r.asset, 'Generated the one-time schedule: ' + r.type,
+          'One-time work order planned ' + schDmy(plan) + ' — the schedule is not repeated');
+        return;
+      }
+      const nx = fcIso(fcAdd(fcD(plan), fcStepOf(r.type)));
+      r.lastISO = plan; r.last = schDmy(plan);
+      r.nextISO = nx; r.next = schDmy(nx);
+      if(it){ it.last = plan; it.next = nx; }
+      out.rolled++;
+    });
+    if(retire.some(o=>o.asset === r.asset && o.type === r.type)) return;

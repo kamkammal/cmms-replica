@@ -1,0 +1,3 @@
+  fcSourceSchedules().forEach(s=>{
+    if(!s.next) return;
+    const step = fcStepOf(s.freq);

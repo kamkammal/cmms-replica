@@ -1,0 +1,2 @@
+  if(ALV.tab === 'active' || ALV.tab === 'inactive')
+    out.push(['status', 'Status', ALV.tab === 'active' ? 'Active' : 'Inactive']);

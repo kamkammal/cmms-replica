@@ -1,0 +1,2 @@
+function alBulkTarget(){
+  const view = ALV.tab;

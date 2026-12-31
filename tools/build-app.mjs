@@ -464,6 +464,49 @@ function handleActionCore(el){
   patch('12-actions-async.js.txt'),
 );
 
+/* ---- 53. Settings → Assets → Schedule Type learns a one-time type; New PM takes its
+        Schedule Type values from that list; the Assets list grows the No Schedule button
+        and the Unscheduled page behind it ---- */
+replacePair('Schedule Type: a type may be one time only', '53a-as-once-panel');
+replacePair('Schedule Type: Add keeps the one-time flag', '53b-as-once-add');
+replacePair('Schedule Type: Update keeps the one-time flag', '53c-as-once-update');
+replacePair('Schedule Type: the frequency column says "One time only"', '53d-sched-freq');
+replacePair('New PM: no Generate Type field', '53e-npm-sched-list');
+replacePair('New PM: Schedule Type values come from Settings', '53f-npm-sched-select');
+replacePair('New PM: Schedule Type is the only required pick', '53g-npm-missing');
+replacePair('New PM: the draft has no Generate Type', '53h-npm-reset');
+replacePair('New PM: Create records the schedule type', '53i-npm-create-sched');
+replacePair('New PM: the Schedule Type hint follows the pick', '53j-npm-gen-input');
+replacePair('New PM: the hard-coded schedule list is gone', '53k-npm-sched-const');
+replacePair('New PM: the store bindings drop the hard-coded list', '53l-store-refs');
+replacePair('Schedule engine: a one-time type is known to the list', '53m-schTypeList-once');
+replacePair('Schedule engine: a one-time type has no next date to push', '53n-schNext-once');
+replacePair('Schedule engine: the asset schedule card shows a one-time type', '53o-sch-card-once');
+replacePair('Schedule engine: one cycle, ever', '53p-fcCyclePair-once');
+replacePair('Schedule engine: occurences carry the one-time flag', '53q-fcOcc-once');
+replacePair('Schedule engine: a one-time schedule happens once', '53r-fcOcc-single');
+replacePair('Schedule engine: the forecast row carries the one-time flag', '53s-fcRow-once');
+replacePair('Schedule engine: a one-time schedule can be missed once', '53t-fcMissed-once');
+replacePair('Schedule engine: a raised one-time schedule does not roll', '53u-fcSweep-retire');
+replacePair('Schedule engine: the sweep counts retired schedules', '53v-fcSweep-decl');
+replacePair('Schedule engine: a raised one-time schedule retires', '53w-fcSweep-splice');
+replacePair('Schedule engine: the clock reports retired schedules', '53x-fcSweepView');
+replacePair('Schedule engine: the clock line names retired schedules', '53y-fcSweepHtml');
+replacePair('Schedule engine: a one-time PM records its own type', '53z-fcPmFromRow-gen');
+replacePair('Schedule engine: Manual Generate retires a one-time schedule', '53aa-fcGenerateSubmit-once');
+replacePair('Schedule engine: Manual Generate reports what retired', '53ab-fcGenerateSubmit-toast');
+replacePair('Unscheduled: the Assets filters are one function', '53ac-al-rows');
+replacePair('Unscheduled: the list of assets with no schedule', '53ad-al-rows-tail');
+replacePair('Unscheduled: the bulk button deactivates', '53ae-al-bulk-target');
+replacePair('Unscheduled: No Schedule sits beside Bulk Inactive', '53af-al-bulk');
+replacePair('Unscheduled: no All / Active / Inactive pills', '53ag-al-body');
+replacePair('Unscheduled: no QR code, no Import / Export', '53ah-al-body-right');
+replacePair('Unscheduled: the bulk action repaints the page it is on', '53ai-al-bulk-repaint');
+replacePair('Unscheduled: the Assets list is not the Unscheduled page', '53aj-assets-list');
+replacePair('Unscheduled: the route', '53ak-views-unsched');
+replacePair('Unscheduled: no Status chip', '53al-al-chips-status');
+js = js + patch('53zz-unscheduled.js.txt');
+
 /* The app is a classic <script>, i.e. sloppy mode. (It has to be: the bundle
    declares `function refreshWo()` twice, which strict/ESM parsing rejects but a
    classic script accepts — the second definition simply wins, as in the plugin.)

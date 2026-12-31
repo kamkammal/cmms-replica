@@ -1,0 +1,5 @@
+function schNext(last, typeL){
+  if(!last) return '';
+  const t = schType(typeL);
+  /* a one-time schedule has nothing to push forward: its single date is the date */
+  if(t.once) return last;

@@ -1,0 +1,4 @@
+/* the List menu, the Filter dialog and the Search box — one set of filters, shared by
+   the Assets list and the Unscheduled page it opens */
+function alFilterRows(rows){
+  if(ALV.site===AL_OTHER) rows = rows.filter(r=>!r.site);

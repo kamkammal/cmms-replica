@@ -1,0 +1,16 @@
+  const val = (k, d) => esc((cur && cur[k] !== undefined && cur[k] !== '') ? cur[k] : (d === undefined ? '' : d));
+  /* a one-time type never repeats: it generates a single work order and no schedule
+     after it, which is why the repeat fields below go dead when it is picked */
+  const once = !!(cur && cur.once);
+  const form = `<div class="mc-form">
+      <div class="frow"><label>Name</label><span class="colon">:</span>
+        <div><input class="inp" id="asName" value="${esc(cur?cur.n:'')}" placeholder="e.g. Quarterly"></div></div>
+      <div class="frow"><label>Schedule use <span class="npm-info" title="A one-time type generates one work order and no next maintenance date">i</span></label><span class="colon">:</span>
+        <div><select class="inp" id="asOnce">
+            <option value=""${once?'':' selected'}>Repeatable</option>
+            <option value="1"${once?' selected':''}>One time only</option>
+          </select>${once?'<div class="as-hint">One-time type: the schedule is not repeated once its work order is generated.</div>':''}</div></div>
+      <div class="frow"><label>Repeats every</label><span class="colon">:</span>
+        <div class="as-every">
+          <input class="inp" id="asEvery" value="${esc(cur?(cur.every||1):1)}" inputmode="numeric" placeholder="1"${once?' disabled':''}>
+          <select class="inp" id="asUnit"${once?' disabled':''}>

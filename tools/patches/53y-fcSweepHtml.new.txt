@@ -1,0 +1,2 @@
+  const ice = (FCSW.frozen ? ' &middot; <b>' + FCSW.frozen + '</b> frozen (In-Active asset)' : '') +
+    (FCSW.retired ? ' &middot; <b>' + FCSW.retired + '</b> one-time schedule(s) retired' : '');

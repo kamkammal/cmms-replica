@@ -1,0 +1,4 @@
+function schTypeList(){
+  return schTypeRows().map(r=>({l:r.n, s:schFreq(r.every, r.unit), unit:r.unit || 'Day',
+    n:Number(r.every) || 1, time:r.time || '00:00'}));
+}

@@ -1,0 +1,2 @@
+    active: it.active !== false,
+    error: !it.next

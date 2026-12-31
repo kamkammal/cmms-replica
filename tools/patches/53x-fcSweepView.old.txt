@@ -1,0 +1,2 @@
+  FCSW.made = o.made; FCSW.overdue = o.overdue; FCSW.rolled = o.rolled;
+  FCSW.queued = o.queued; FCSW.frozen = o.frozen || 0;

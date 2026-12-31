@@ -1,0 +1,3 @@
+  /* the Unscheduled page has no status to choose, so it shows no Status chip */
+  if(!AL_UNSCHED && (ALV.tab === 'active' || ALV.tab === 'inactive'))
+    out.push(['status', 'Status', ALV.tab === 'active' ? 'Active' : 'Inactive']);

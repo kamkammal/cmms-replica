@@ -1,0 +1,4 @@
+        ${npmFld('Schedule Type', `<select class="inp" data-npm="sched">
+          <option value="">--</option>
+          ${npmSchedNames().map(s=>`<option ${NPM.sched===s?'selected':''}>${esc(s)}</option>`).join('')}
+        </select>`, true, npmSchedHint())}

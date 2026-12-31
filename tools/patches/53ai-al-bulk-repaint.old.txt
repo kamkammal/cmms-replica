@@ -1,0 +1,3 @@
+      const n = alSetStatus(nos, to);
+      ALV.sel.clear();
+      refreshAl();

@@ -414,3 +414,13 @@ html, body {
    same 16px above and below. ---- */
 #view .lst-card > .tbl-wrap:first-child { margin-top: 16px; }
 #view .lst-card > .tbl-wrap:last-child { margin-bottom: 16px; }
+
+/* ---- Assets > List: the No Schedule count beside Bulk Inactive ----
+   The count is the number of Active assets (with the filters on) that carry no schedule;
+   the button beside it opens the Unscheduled page. It is drawn as a chip so the number
+   reads the same way the pill counts do. */
+.al-bulk .btn.al-bulk-nosched b {
+  background: #dbe8f6; color: #2c4463; border-radius: 20px;
+  padding: 1px 7px; font-size: 10.5px; font-weight: 750;
+}
+.al-bulk .btn.al-bulk-nosched:hover:not(:disabled) b { background: #cfe0f4; }

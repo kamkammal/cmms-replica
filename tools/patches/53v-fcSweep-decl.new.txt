@@ -1,0 +1,3 @@
+  const out = {made:0, overdue:0, rolled:0, queued:0, frozen:0, retired:0, rows:[]};
+  const retire = [];                     /* one-time schedules whose single PM was raised */
+  FC_ROWS.slice().forEach(r=>{

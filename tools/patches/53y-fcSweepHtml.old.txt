@@ -1,0 +1,1 @@
+  const ice = (FCSW.frozen ? ' &middot; <b>' + FCSW.frozen + '</b> frozen (In-Active asset)' : '');

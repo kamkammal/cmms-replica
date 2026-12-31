@@ -1,0 +1,3 @@
+function assetsList(){
+  AL_UNSCHED = false;                  /* the list, not the Unscheduled page it opens */
+  ALV.page = ALV.page || 1;

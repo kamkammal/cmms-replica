@@ -1,0 +1,6 @@
+    <div class="caps">${esc((t.once ? 'One time only' : (t.s||'')).toUpperCase())}</div>
+    <div class="nm">${icon('check','i')}<span>${esc(it.k)}</span>${right}</div>
+    <div class="as-tiles">
+      <div class="as-tile"><div class="k">${icon('clock','i')}${t.once?'One-time date':'Last maint.'}</div><div class="v">${esc(schDmy(it.last))}</div></div>
+      ${t.once?'' : `<div class="as-tile"><div class="k">${icon('cal','i')}Next maint.</div><div class="v">${esc(schDmy(it.next))}</div></div>`}
+    </div>

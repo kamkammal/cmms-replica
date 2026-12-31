@@ -1,0 +1,6 @@
+    <div class="caps">${esc((t.s||'').toUpperCase())}</div>
+    <div class="nm">${icon('check','i')}<span>${esc(it.k)}</span>${right}</div>
+    <div class="as-tiles">
+      <div class="as-tile"><div class="k">${icon('clock','i')}Last maint.</div><div class="v">${esc(schDmy(it.last))}</div></div>
+      <div class="as-tile"><div class="k">${icon('cal','i')}Next maint.</div><div class="v">${esc(schDmy(it.next))}</div></div>
+    </div>

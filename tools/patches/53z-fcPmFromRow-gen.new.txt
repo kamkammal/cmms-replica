@@ -1,0 +1,1 @@
+    assign:'', gen: schIsOnce(r.type) ? 'One-time' : 'Recurring',   /* a generated PM waits in the queue unassigned */

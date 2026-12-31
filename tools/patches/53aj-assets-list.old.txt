@@ -1,0 +1,2 @@
+function assetsList(){
+  ALV.page = ALV.page || 1;

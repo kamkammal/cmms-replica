@@ -1,0 +1,8 @@
+  const val = (k, d) => esc((cur && cur[k] !== undefined && cur[k] !== '') ? cur[k] : (d === undefined ? '' : d));
+  const form = `<div class="mc-form">
+      <div class="frow"><label>Name</label><span class="colon">:</span>
+        <div><input class="inp" id="asName" value="${esc(cur?cur.n:'')}" placeholder="e.g. Quarterly"></div></div>
+      <div class="frow"><label>Repeats every</label><span class="colon">:</span>
+        <div class="as-every">
+          <input class="inp" id="asEvery" value="${esc(cur?(cur.every||1):1)}" inputmode="numeric" placeholder="1">
+          <select class="inp" id="asUnit">

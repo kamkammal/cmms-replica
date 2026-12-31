@@ -1,0 +1,2 @@
+          <td class="mc-key">${esc(r.n)}</td>
+          <td class="muted">${esc(schFreq(r.every, r.unit))}</td>

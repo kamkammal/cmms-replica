@@ -1,0 +1,9 @@
+  fcSourceSchedules().forEach(s=>{
+    if(!s.next) return;
+    /* a one-time schedule happens on the one day it was planned for, never again */
+    if(s.once){
+      const d = fcD(s.next);
+      if(d >= from && d <= to) out.push({day:fcIso(d), s:s});
+      return;
+    }
+    const step = fcStepOf(s.freq);

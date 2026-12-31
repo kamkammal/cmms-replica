@@ -1,0 +1,8 @@
+  const unsched = (!AL_UNSCHED && ALV.tab === 'active')
+    ? `<a class="btn al-bulk-nosched" href="#/assets/unscheduled">${icon('cal','i')}No Schedule
+         <b>${alUnschedCount()}</b></a>` : '';
+  return `<div class="al-bulk">
+    <button class="btn ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"${n?'':' disabled'}>
+      ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>
+    ${unsched}
+    <span class="al-bulk-t">

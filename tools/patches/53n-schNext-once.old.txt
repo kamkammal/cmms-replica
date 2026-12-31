@@ -1,0 +1,3 @@
+function schNext(last, typeL){
+  if(!last) return '';
+  const t = schType(typeL);

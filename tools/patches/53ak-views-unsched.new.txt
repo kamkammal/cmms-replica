@@ -1,0 +1,2 @@
+  'assets/overview':assetsOverview, 'assets/list':assetsList, 'assets/new':assetNew, 'assets/import':assetsImport,
+  'assets/unscheduled':unscheduledPage,

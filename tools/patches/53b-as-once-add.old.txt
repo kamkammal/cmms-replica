@@ -1,0 +1,2 @@
+      if(sec==='sched'){
+        row.every = asReadNum('asEvery', 1); row.unit = asReadVal('asUnit', 'Day');

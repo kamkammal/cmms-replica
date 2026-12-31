@@ -1,0 +1,3 @@
+function alBulkTarget(){
+  if(AL_UNSCHED) return 'In-Active';      /* the Unscheduled page deactivates with the same button */
+  const view = ALV.tab;

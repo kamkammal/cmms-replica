@@ -34,7 +34,7 @@ narrow and deliberate:
 | `&mcube_reset=1` clears this browser | `DELETE /api/state` (admin only) clears the shared workspace |
 | `mcubeStore.export()/load()` in the console | still there, and now pushes to / pulls from the server |
 
-The app itself is untouched apart from the seams listed above — **13 surgical patches**,
+The app itself is untouched apart from the seams listed above — **174 surgical patches**,
 all in `tools/patches/`, applied by `tools/build-app.mjs`, which fails loudly if a future
 plugin release moves one of those seams.
 
@@ -78,15 +78,15 @@ never change); nothing at runtime reads them, and `node tools/build-app.mjs` sti
 Build both zips with:
 
 ```powershell
-node tools/ship.mjs 52 --full                                   # update-52.zip + full.zip
-node tools/ship.mjs 52 --patch-rounds 50                        # a delivery that only fixes round 50
+node tools/ship.mjs 53 --full                                   # update-53.zip + full.zip
+node tools/ship.mjs 53 --patch-rounds 53                        # a delivery of this round only
 ```
 
 **One delivery, one number.** Every zip that goes out carries a round number of its own, even
 when it only repairs what the round before it did — a rebuild never reuses a name you may
 already have in Downloads (which is how a browser ends up saving `…-50 (2).zip` and nobody can
 tell which build is which). The build tag in `src/index.js` moves with it
-(`/assets/app.css?v=list-dress-4`, `/api/health` → `"build":"list-dress-4"`), so the payload
+(`/assets/app.css?v=unsched-1`, `/api/health` → `"build":"unsched-1"`), so the payload
 can always be identified without trusting the file name.
 
 `mcube-cmms-full.zip` is the whole project — every patch since round 1, `dev/`, `tools/`,
@@ -532,7 +532,7 @@ onto the register (the WIR and WCR report cards, the Asset report) gets the same
 below, so the emerald bar floats inside the panel on all four sides instead of sitting on its
 top border.
 
-`public/index.html` references its assets with the build tag (`/assets/app.css?v=list-dress-4`),
+`public/index.html` references its assets with the build tag (`/assets/app.css?v=unsched-1`),
 so a deploy can never pair a fresh page with the previous stylesheet from the cache.
 
 | Where | Lists |
@@ -568,6 +568,58 @@ LSTV.page[key]      // which page a list is on
 
 Screenshots: `docs-list-report.png`, `docs-list-overview.png`, `docs-list-paged.png`
 (page 2 of the Dashboard work-order list) and `docs-list-settings.png`.
+
+## Schedule Type: a type that is one time only (update 53)
+
+Settings → Assets → Schedule Type keeps the nine types of the checklist, and each one now
+says how it is used. The Add / Edit panel has a **Schedule use** field:
+
+* **Repeatable** — the ordinary type. It repeats every *n* day / week / month / year and
+  generates a work order each cycle.
+* **One time only** — a type that never repeats. Its *Repeats every* fields go dead, the
+  list shows `One time only` in the FREQUENCY column, and the asset's Schedule tab shows a
+  single **One-time date** instead of a last / next pair.
+
+A schedule built from a one-time type produces **one** work order and then retires: the
+forecast row and the asset's schedule item both go, so the asset goes back to having no
+schedule for that type. This holds in both places a schedule is generated from — the
+schedule clock on the Forecast page and **Manual Generate** — and the clock line says
+`1 one-time schedule(s) retired` when it happens.
+
+| Where | What a one-time type does |
+| --- | --- |
+| Settings → Assets → Schedule Type | `One time only` in FREQUENCY; the panel explains it |
+| Asset → Schedule | no last/next pair, a single one-time date |
+| Preventive → Forecast / Schedule | row carried as `once`, cycle `…/1`, never rolled |
+| Preventive → Manual Generate | raises the single PM, then removes the schedule |
+| The schedule clock | catches up once, raises the PM, retires the row |
+
+## Preventive → New PM: the Schedule Type is the one from Settings (update 53)
+
+The **Generate Type** field is gone. A work order is described by its **Schedule Type**, and
+that picker offers exactly the values maintained in Settings → Assets → Schedule Type — the
+same list the Asset Schedule tab reads. There is no second, hard-coded list in the app any
+more (`NPM_SCHED` was removed). Picking a type that is marked one time only prints the note
+under the field: *this type is one time only — it generates a single work order and no
+repeating schedule*.
+
+## Assets → List: No Schedule and the Unscheduled page (update 53)
+
+On the **Active** tab of Assets → List a second button sits beside **Bulk Inactive**:
+
+* **No Schedule ⟨count⟩** — the number of Active assets, with the List menu, the Filter
+  dialog and the Search box applied, that carry no maintenance schedule (neither on the
+  asset's own Schedule tab nor on the Forecast / Schedule list).
+* Pressing it opens **Home › Assets › Unscheduled**: the same card, the same toolbar, the
+  same table and the same footer and pagination as the Assets list, on the rows that have
+  no schedule. The All / Active / Inactive pills, **Generate QR Code** and the Import /
+  Export menu are not drawn there — they would mean nothing on a list that is already one
+  filter deep. The Filter button, the List menu, the search row and **Bulk Inactive** are
+  kept, because they are how you work the list.
+
+The count and the list are one implementation: `alFilterRows()` holds the filters,
+`alUnschedBase()` holds the "active with no schedule" rule, and the page reuses
+`alPageBody()` / `alTableHtml()` rather than repeating them.
 
 ## Date ranges — one calendar field, used everywhere
 

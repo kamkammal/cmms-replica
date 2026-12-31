@@ -1,0 +1,3 @@
+        <button class="btn btn-sm${alFilterOn()?' pm-filter has':''}" data-act="al-filter">${icon('filter','i')}Filter${alFilterOn()?'<span class="pm-fdot"></span>':''}</button>
+        ${AL_UNSCHED ? '' : `<button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
+        ${ieWrapHtml()}`}

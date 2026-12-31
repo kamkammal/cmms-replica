@@ -1,0 +1,2 @@
+    if(npm==='gen'){ NPM.gen = v; renderKeepScroll(); return; }   /* keep the picked frequency */
+    if(npm==='sched'){ NPM.sched = v; npmSyncCreate(); return; }

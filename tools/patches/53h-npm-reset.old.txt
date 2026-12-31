@@ -1,0 +1,2 @@
+const NPM = {site:'', asset:'', gen:'one', sched:'', hours:'', date:'', time:'12:00', tpl:'', tasks:[], collapsed:false, fromAsset:''};
+const NPM_RESET = () => { NPM.site=''; NPM.asset=''; NPM.gen='one'; NPM.sched=''; NPM.hours='';

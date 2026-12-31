@@ -1,0 +1,3 @@
+    active: it.active !== false,
+    once: schIsOnce(it.k),
+    error: !it.next

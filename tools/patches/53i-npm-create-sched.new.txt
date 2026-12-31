@@ -1,0 +1,2 @@
+        sched: NPM.sched || '—',
+        gen: schIsOnce(NPM.sched) ? 'One-time' : 'Recurring',

@@ -1,0 +1,3 @@
+function fcMissedDates(r, t){
+  const out = [];
+  const step = fcStepOf(r.type);

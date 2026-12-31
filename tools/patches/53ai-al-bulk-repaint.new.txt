@@ -1,0 +1,3 @@
+      const n = alSetStatus(nos, to);
+      ALV.sel.clear();
+      if(AL_UNSCHED) render(); else refreshAl();

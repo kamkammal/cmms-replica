@@ -1,0 +1,8 @@
+function npmScheduleValue(){ return NPM.gen==='one' ? 'One Time' : NPM.sched; }
+function npmMissing(){
+  const m = [];
+  if(!NPM.site) m.push('System Site');
+  if(!NPM.asset) m.push('Asset');
+  if(!NPM.date) m.push('Planned Date');
+  if(!NPM.gen) m.push('Generate Type');
+  if(!npmScheduleValue()) m.push('Schedule Type');

@@ -1,0 +1,6 @@
+function fcSourceSchedules(){
+  const out = SCHEDULES.map(s=>({asset:s.asset, freq:s.freq, next:s.next, once:false}));
+  const used = new Set();
+  FC_ROWS.forEach(r=>{
+    const i = out.findIndex((o,ix)=>o.asset === r.asset && !used.has(ix));
+    const rec = {asset:r.asset, freq:r.type, next:r.nextISO, once:!!r.once};

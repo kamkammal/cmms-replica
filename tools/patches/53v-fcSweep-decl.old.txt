@@ -1,0 +1,2 @@
+  const out = {made:0, overdue:0, rolled:0, queued:0, frozen:0, rows:[]};
+  FC_ROWS.slice().forEach(r=>{

@@ -1,0 +1,4 @@
+    rows = rows.filter(r=>String(pick(r)||'').toLowerCase().includes(q));
+  }
+  return rows;
+}

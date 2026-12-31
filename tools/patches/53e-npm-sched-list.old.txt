@@ -1,0 +1,3 @@
+  const missing = npmMissing();
+  const oneTime = NPM.gen === 'one';
+  const schedVal = oneTime ? 'One Time' : NPM.sched;

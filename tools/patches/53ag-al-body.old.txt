@@ -1,0 +1,9 @@
+      <div class="al-left">
+        <div class="pm-pills">
+          <button class="pm-pill ${ALV.tab==='all'?'on':''}" data-act="al-tab" data-t="all">
+            All <span class="pm-cnt">${alPillCount('all')}</span></button>
+          <button class="pm-pill ${ALV.tab==='active'?'on':''}" data-act="al-tab" data-t="active">
+            Active <span class="pm-cnt">${alPillCount('active')}</span></button>
+          <button class="pm-pill ${ALV.tab==='inactive'?'on':''}" data-act="al-tab" data-t="inactive">
+            Inactive <span class="pm-cnt">${alPillCount('inactive')}</span></button>
+        </div>

@@ -1,0 +1,7 @@
+function fcCyclePair(typeL, nextISO){
+  const today = fcD(alToday());
+  /* a one-time schedule owes exactly one cycle, ever */
+  if(schIsOnce(typeL)){
+    const d = nextISO ? fcD(nextISO) : null;
+    return {done: (d && d <= today) ? 1 : 0, total: 1};
+  }

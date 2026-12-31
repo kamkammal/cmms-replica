@@ -62,6 +62,7 @@ const DEPLOY = [
   'tools/build-app.mjs',
   'tools/check.mjs',
   'tools/standalone.css',
+  'tools/shell.html',
   'tools/tpl-data.js',
   'tools/gen-tpl-data.py',
   'tools/seed.mjs',

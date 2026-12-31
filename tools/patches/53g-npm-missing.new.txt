@@ -1,0 +1,8 @@
+/* the schedule type is the only thing that says whether this PM repeats */
+function npmScheduleValue(){ return NPM.sched; }
+function npmMissing(){
+  const m = [];
+  if(!NPM.site) m.push('System Site');
+  if(!NPM.asset) m.push('Asset');
+  if(!NPM.date) m.push('Planned Date');
+  if(!npmScheduleValue()) m.push('Schedule Type');

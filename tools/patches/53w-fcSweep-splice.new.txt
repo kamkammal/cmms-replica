@@ -1,0 +1,7 @@
+  /* a raised one-time schedule is finished with: the forecast row and the asset's
+     schedule item both go, so the asset shows as having no schedule again */
+  retire.forEach(o=>fcRetire(o.asset, o.type));
+  out.retired = retire.length;
+  out.at = alogNow();
+  if(out.rolled || out.made || out.queued || out.frozen || out.retired){ try{ storeSoon(); }catch(err){} }
+  return out;

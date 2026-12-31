@@ -1,0 +1,3 @@
+  out.at = alogNow();
+  if(out.rolled || out.made || out.queued || out.frozen){ try{ storeSoon(); }catch(err){} }
+  return out;

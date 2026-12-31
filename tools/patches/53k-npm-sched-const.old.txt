@@ -1,0 +1,1 @@
+const NPM_SCHED = ['Weekly','Fortnightly','Monthly','Bi-Monthly','Quarterly','Triannually','Half-Yearly','Yearly'];

@@ -1,0 +1,1 @@
+    if(npm==='sched'){ NPM.sched = v; renderKeepScroll(); return; }   /* the hint follows the type */

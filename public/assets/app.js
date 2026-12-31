@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 136
+   Patches applied: 174
    · cloud layer
    · server auth
    · sign-in note
@@ -141,6 +141,44 @@
    · change password action
    · profile password action
    · async dispatcher
+   · Schedule Type: a type may be one time only
+   · Schedule Type: Add keeps the one-time flag
+   · Schedule Type: Update keeps the one-time flag
+   · Schedule Type: the frequency column says "One time only"
+   · New PM: no Generate Type field
+   · New PM: Schedule Type values come from Settings
+   · New PM: Schedule Type is the only required pick
+   · New PM: the draft has no Generate Type
+   · New PM: Create records the schedule type
+   · New PM: the Schedule Type hint follows the pick
+   · New PM: the hard-coded schedule list is gone
+   · New PM: the store bindings drop the hard-coded list
+   · Schedule engine: a one-time type is known to the list
+   · Schedule engine: a one-time type has no next date to push
+   · Schedule engine: the asset schedule card shows a one-time type
+   · Schedule engine: one cycle, ever
+   · Schedule engine: occurences carry the one-time flag
+   · Schedule engine: a one-time schedule happens once
+   · Schedule engine: the forecast row carries the one-time flag
+   · Schedule engine: a one-time schedule can be missed once
+   · Schedule engine: a raised one-time schedule does not roll
+   · Schedule engine: the sweep counts retired schedules
+   · Schedule engine: a raised one-time schedule retires
+   · Schedule engine: the clock reports retired schedules
+   · Schedule engine: the clock line names retired schedules
+   · Schedule engine: a one-time PM records its own type
+   · Schedule engine: Manual Generate retires a one-time schedule
+   · Schedule engine: Manual Generate reports what retired
+   · Unscheduled: the Assets filters are one function
+   · Unscheduled: the list of assets with no schedule
+   · Unscheduled: the bulk button deactivates
+   · Unscheduled: No Schedule sits beside Bulk Inactive
+   · Unscheduled: no All / Active / Inactive pills
+   · Unscheduled: no QR code, no Import / Export
+   · Unscheduled: the bulk action repaints the page it is on
+   · Unscheduled: the Assets list is not the Unscheduled page
+   · Unscheduled: the route
+   · Unscheduled: no Status chip
    ============================================================ */
 /* ============================================================
    M-CUBE CMMS — clickable mockup built from the CMMS manuals
@@ -4358,7 +4396,12 @@ function schTypeRows(){
 }
 function schTypeList(){
   return schTypeRows().map(r=>({l:r.n, s:schFreq(r.every, r.unit), unit:r.unit || 'Day',
-    n:Number(r.every) || 1, time:r.time || '00:00'}));
+    n:Number(r.every) || 1, time:r.time || '00:00', once:!!r.once}));
+}
+/* a type marked one time only in Settings never repeats */
+function schIsOnce(typeL){
+  const hit = schTypeList().find(t=>t.l === typeL);
+  return !!(hit && hit.once);
 }
 const SCH_DATA = {};                       /* asset no -> [schedule]  (persisted) */
 let SCHD = {no:'', items:[]};               /* the edit draft for the page we are on */
@@ -4373,6 +4416,8 @@ function schCount(no){ return (SCH_DATA[no]||[]).length; }
 function schNext(last, typeL){
   if(!last) return '';
   const t = schType(typeL);
+  /* a one-time schedule has nothing to push forward: its single date is the date */
+  if(t.once) return last;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(last);
   if(!m) return '';
   const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
@@ -4530,11 +4575,11 @@ function schViewCard(it, no){
                  : 'title="Generate a PM planned on the last maintenance date"'}>
         ${icon('plus','i')}Generate PM</button>`;
   return `<div class="as-viewcard">
-    <div class="caps">${esc((t.s||'').toUpperCase())}</div>
+    <div class="caps">${esc((t.once ? 'One time only' : (t.s||'')).toUpperCase())}</div>
     <div class="nm">${icon('check','i')}<span>${esc(it.k)}</span>${right}</div>
     <div class="as-tiles">
-      <div class="as-tile"><div class="k">${icon('clock','i')}Last maint.</div><div class="v">${esc(schDmy(it.last))}</div></div>
-      <div class="as-tile"><div class="k">${icon('cal','i')}Next maint.</div><div class="v">${esc(schDmy(it.next))}</div></div>
+      <div class="as-tile"><div class="k">${icon('clock','i')}${t.once?'One-time date':'Last maint.'}</div><div class="v">${esc(schDmy(it.last))}</div></div>
+      ${t.once?'' : `<div class="as-tile"><div class="k">${icon('cal','i')}Next maint.</div><div class="v">${esc(schDmy(it.next))}</div></div>`}
     </div>
     <div class="as-tile"><div class="k">Planned hours</div><div class="v">${esc(it.hours || '—')}</div></div>
     <button class="btn sch-showcl" data-act="sch-showcl" data-k="${esc(it.k)}">${it.open?'Hide Checklist':'Show Checklist'}</button>
@@ -4745,8 +4790,8 @@ function refreshAlog(){
 }
 
 /* ================= Preventive — New PM (image-71 / image-72) ================= */
-const NPM = {site:'', asset:'', gen:'one', sched:'', hours:'', date:'', time:'12:00', tpl:'', tasks:[], collapsed:false, fromAsset:''};
-const NPM_RESET = () => { NPM.site=''; NPM.asset=''; NPM.gen='one'; NPM.sched=''; NPM.hours='';
+const NPM = {site:'', asset:'', sched:'', hours:'', date:'', time:'12:00', tpl:'', tasks:[], collapsed:false, fromAsset:''};
+const NPM_RESET = () => { NPM.site=''; NPM.asset=''; NPM.sched=''; NPM.hours='';
   NPM.date=''; NPM.time='12:00'; NPM.tpl=''; NPM.tasks=[]; NPM.collapsed=false; NPM.fromAsset=''; };
 /* arriving from Asset Detail (#/preventive/new/<asset no>) seeds Asset Information */
 function npmEnterRoute(r){
@@ -4762,7 +4807,6 @@ function npmEnterRoute(r){
   NPM.asset = a.no;
   NPM.site = npmSiteNameForAsset(a.site || '');
 }
-const NPM_SCHED = ['Weekly','Fortnightly','Monthly','Bi-Monthly','Quarterly','Triannually','Half-Yearly','Yearly'];
 
 /* system sites come from Settings → General Setting → System Sites */
 function npmSiteNames(){ return GS_SITES.map(s=>s.n).filter(Boolean); }
@@ -4793,13 +4837,13 @@ function npmFld(t, control, req, hint, info){
   return `<div class="npm-field"><label class="npm-lbl">${t}${req?'<b class="npm-req">*</b>':''}${
     info?npmInfo(info):''}</label>${control}${hint?`<div class="hint">${hint}</div>`:''}</div>`;
 }
-function npmScheduleValue(){ return NPM.gen==='one' ? 'One Time' : NPM.sched; }
+/* the schedule type is the only thing that says whether this PM repeats */
+function npmScheduleValue(){ return NPM.sched; }
 function npmMissing(){
   const m = [];
   if(!NPM.site) m.push('System Site');
   if(!NPM.asset) m.push('Asset');
   if(!NPM.date) m.push('Planned Date');
-  if(!NPM.gen) m.push('Generate Type');
   if(!npmScheduleValue()) m.push('Schedule Type');
   return m;
 }
@@ -4823,8 +4867,6 @@ function npmTaskRow(row, i){
 function newPmForm(){
   const assets = npmAssets(), asset = npmAsset(), tpls = npmTpls();
   const missing = npmMissing();
-  const oneTime = NPM.gen === 'one';
-  const schedVal = oneTime ? 'One Time' : NPM.sched;
   return pageHead({
     crumb:['Preventive','New PM'], title:'Preventive Maintenance', sub:'Preventive New Report',
     actions:`${NPM.fromAsset?`<a class="btn npm-back" href="#/asset/${encodeURIComponent(NPM.fromAsset)}"><span style="font-size:13px;line-height:1">&#8592;</span>Back to Asset Detail</a>`:''}<a class="btn" href="#/preventive/list">${icon('chev','i')}Cancel</a>`,
@@ -4849,15 +4891,10 @@ function newPmForm(){
             <input class="inp" type="date" data-npm="date" value="${esc(NPM.date)}">
             <span class="npm-time">${icon('clock','i')}<input class="inp" type="time" data-npm="time" value="${esc(NPM.time)}"></span>
           </div></div>
-        ${npmFld('Generate Type', `<select class="inp" data-npm="gen">
-          <option value="one" ${oneTime?'selected':''}>One-time</option>
-          <option value="recurring" ${oneTime?'':'selected'}>Recurring</option>
-        </select>`, true, '', 'Recurring writes a maintenance schedule onto the asset instead of a single work order')}
-        ${npmFld('Schedule Type', `<select class="inp${oneTime?' npm-lock':''}" data-npm="sched" ${oneTime?'disabled aria-disabled="true"':''}>
-          ${oneTime
-            ? `<option selected>One Time</option>`
-            : `<option value="">--</option>${NPM_SCHED.map(s=>`<option ${NPM.sched===s?'selected':''}>${esc(s)}</option>`).join('')}`}
-        </select>`, true, oneTime?'Locked to One Time while Generate Type is One-time':'')}
+        ${npmFld('Schedule Type', `<select class="inp" data-npm="sched">
+          <option value="">--</option>
+          ${npmSchedNames().map(s=>`<option ${NPM.sched===s?'selected':''}>${esc(s)}</option>`).join('')}
+        </select>`, true, npmSchedHint())}
         ${npmFld('Planned Hours', `<input class="inp" data-npm="hours" value="${esc(NPM.hours)}" placeholder="0"
                  inputmode="decimal">`, false, '', 'How many hours the technician is expected to spend')}
       </div></div>
@@ -4918,7 +4955,8 @@ function handleNpmAct(el){
         site: NPM.site ? npmSiteKey(NPM.site) : (a ? a.site : 'HQ'),
         loc: a ? a.loc : '', sec: a ? a.sec : '',
         grp: a ? a.group : '—', asset: a ? a.no : '',
-        sched: NPM.gen==='one' ? 'One-time' : (NPM.sched || '—'),
+        sched: NPM.sched || '—',
+        gen: schIsOnce(NPM.sched) ? 'One-time' : 'Recurring',
         assign: pmUser(), by: pmUser(), sla:'', time:'', reason:'',
         tpl: NPM.tpl || '',
         editTasks: NPM.tpl && NPM.tasks.length
@@ -4991,11 +5029,11 @@ function fcAdd(d, step){
 /* every planned occurrence of every schedule between two dates */
 /* the seeded register plus anything saved from an asset schedule (an asset keeps one source) */
 function fcSourceSchedules(){
-  const out = SCHEDULES.map(s=>({asset:s.asset, freq:s.freq, next:s.next}));
+  const out = SCHEDULES.map(s=>({asset:s.asset, freq:s.freq, next:s.next, once:false}));
   const used = new Set();
   FC_ROWS.forEach(r=>{
     const i = out.findIndex((o,ix)=>o.asset === r.asset && !used.has(ix));
-    const rec = {asset:r.asset, freq:r.type, next:r.nextISO};
+    const rec = {asset:r.asset, freq:r.type, next:r.nextISO, once:!!r.once};
     if(i >= 0){ used.add(i); out[i] = rec; }
     else out.push(rec);
   });
@@ -5005,6 +5043,12 @@ function fcOcc(from, to){
   const out = [];
   fcSourceSchedules().forEach(s=>{
     if(!s.next) return;
+    /* a one-time schedule happens on the one day it was planned for, never again */
+    if(s.once){
+      const d = fcD(s.next);
+      if(d >= from && d <= to) out.push({day:fcIso(d), s:s});
+      return;
+    }
     const step = fcStepOf(s.freq);
     let d = fcD(s.next), guard = 0;
     while(fcIso(d) < fcIso(from) && guard++ < 400) d = fcAdd(d, step);
@@ -5232,6 +5276,11 @@ function fcSub(d, step){
 /* how many cycles this schedule owes this year, and how many are already behind us */
 function fcCyclePair(typeL, nextISO){
   const today = fcD(alToday());
+  /* a one-time schedule owes exactly one cycle, ever */
+  if(schIsOnce(typeL)){
+    const d = nextISO ? fcD(nextISO) : null;
+    return {done: (d && d <= today) ? 1 : 0, total: 1};
+  }
   const from = new Date(today.getFullYear(),0,1), to = new Date(today.getFullYear(),11,31);
   const step = fcStepOf(typeL);
   let d = fcD(nextISO || alToday()), g = 0;
@@ -5266,6 +5315,7 @@ function fcRowFromSchedule(no, a, it){
     cycle: cyc.done + '/' + cyc.total,
     tpl: it.tpl || '',
     active: it.active !== false,
+    once: schIsOnce(it.k),
     error: !it.next
   };
 }
@@ -5400,7 +5450,7 @@ function fcPmFromRow(r){
     no:fcNextPmNo(), st:'assign', plan:r.nextISO,
     site:a.site || '', loc:r.location || a.loc || '', sec:r.section || a.sec || '',
     grp:a.group || '', asset:r.asset, sched:r.type,
-    assign:'', gen:'Recurring',        /* a generated PM waits in the queue unassigned */
+    assign:'', gen: schIsOnce(r.type) ? 'One-time' : 'Recurring',   /* a generated PM waits in the queue unassigned */
     by:r.assignBy || alogUser(),                                           /* the schedule's author */
     hours:r.hours || '', tpl:r.tpl || '', tasks:(sch.tasks||[]).length,
     sla:'', time:'', reason:'', src:'forecast'
@@ -5416,20 +5466,23 @@ function fcGenerateSubmit(){
                                 && (!types || types.indexOf(r.type) >= 0));
   const hits = fit.filter(r=>fcAssetStatus(r.asset) === 'Active');
   const asleep = fit.length - hits.length;
-  let made = 0, skipped = 0;
+  let made = 0, skipped = 0, retired = 0;
   hits.forEach(r=>{
     if(fcPmExists(r)){ skipped++; return; }
     const row = fcPmFromRow(r);
     PM_ROWS.unshift(row);
     pmOrderInsert(row.no);
     made++;
+    /* a one-time type generates its single work order and no schedule after it */
+    if(r.once || schIsOnce(r.type)){ fcRetire(r.asset, r.type); retired++; }
   });
   FCV.tab = 'all'; FCV.cell = from; FCV.cellTo = to; FCV.page = 1;
   FCV.typeList = types || []; FCV.sel.clear();
   if(typeof storeSoon === 'function') storeSoon();
   toast((made ? made + ' PM item'+(made===1?'':'s')+' generated' : 'No schedule matched those dates — nothing generated')
         + (skipped ? ' · ' + skipped + ' already in the PM list' : '')
-        + (asleep ? ' · ' + asleep + ' skipped (asset In-Active)' : ''));
+        + (asleep ? ' · ' + asleep + ' skipped (asset In-Active)' : '')
+        + (retired ? ' · ' + retired + ' one-time schedule(s) retired' : ''));
   location.hash = '#/preventive/forecast';
 }
 function handleFcgAct(el){
@@ -5475,11 +5528,16 @@ function fcSweepView(o){
   FCSW.ran = true;
   FCSW.at = alogNow();
   FCSW.made = o.made; FCSW.overdue = o.overdue; FCSW.rolled = o.rolled;
-  FCSW.queued = o.queued; FCSW.frozen = o.frozen || 0;
+  FCSW.queued = o.queued; FCSW.frozen = o.frozen || 0; FCSW.retired = o.retired || 0;
 }
 /* every cycle of this row whose date + generate time is already behind us */
 function fcMissedDates(r, t){
   const out = [];
+  /* a one-time schedule can only ever be missed once */
+  if(r.once || schIsOnce(r.type)){
+    const d = fcRowDueDate(r);
+    return (d && d < t && r.nextISO) ? [r.nextISO] : [];
+  }
   const step = fcStepOf(r.type);
   let iso = r.nextISO, guard = 0;
   while(iso && guard++ < 24){
@@ -5492,7 +5550,8 @@ function fcMissedDates(r, t){
 }
 function fcSweep(now){
   const t = now || new Date();
-  const out = {made:0, overdue:0, rolled:0, queued:0, frozen:0, rows:[]};
+  const out = {made:0, overdue:0, rolled:0, queued:0, frozen:0, retired:0, rows:[]};
+  const retire = [];                     /* one-time schedules whose single PM was raised */
   FC_ROWS.slice().forEach(r=>{
     /* an In-Active asset is frozen: no PM after its last maintenance until it is Active again */
     if(fcAssetStatus(r.asset) === 'In-Active'){ r.frozen = true; out.frozen++; return; }
@@ -5512,14 +5571,27 @@ function fcSweep(now){
       if(!PM_SLA_CLOSED.includes(pm.st) && pm.sla !== PM_SLA_VAL){
         pm.sla = PM_SLA_VAL; out.overdue++;
       }
-      /* 3 — last = the cycle that just passed, next = one frequency on */
+      /* 3 — last = the cycle that just passed, next = one frequency on.
+         A one-time type does not roll: its single work order is raised and the
+         schedule retires, so nothing further is generated for it. */
+      const it = (SCH_DATA[r.asset] || []).find(x=>x.k === r.type);   /* the asset schedule follows */
+      if(r.once || schIsOnce(r.type)){
+        r.lastISO = plan; r.last = schDmy(plan);
+        r.nextISO = ''; r.next = '';
+        if(it){ it.last = plan; it.next = ''; }
+        retire.push({asset:r.asset, type:r.type});
+        out.rolled++;
+        alogAdd(r.asset, 'Generated the one-time schedule: ' + r.type,
+          'One-time work order planned ' + schDmy(plan) + ' — the schedule is not repeated');
+        return;
+      }
       const nx = fcIso(fcAdd(fcD(plan), fcStepOf(r.type)));
       r.lastISO = plan; r.last = schDmy(plan);
       r.nextISO = nx; r.next = schDmy(nx);
-      const it = (SCH_DATA[r.asset] || []).find(x=>x.k === r.type);   /* the asset schedule follows */
       if(it){ it.last = plan; it.next = nx; }
       out.rolled++;
     });
+    if(retire.some(o=>o.asset === r.asset && o.type === r.type)) return;
     const cyc = fcCyclePair(r.type, r.nextISO);
     r.cycle = cyc.done + '/' + cyc.total;
     /* the next cycle is raised up front, so the list always holds one live PM */
@@ -5529,8 +5601,12 @@ function fcSweep(now){
     }
     out.rows.push(r.asset + '::' + r.type);
   });
+  /* a raised one-time schedule is finished with: the forecast row and the asset's
+     schedule item both go, so the asset shows as having no schedule again */
+  retire.forEach(o=>fcRetire(o.asset, o.type));
+  out.retired = retire.length;
   out.at = alogNow();
-  if(out.rolled || out.made || out.queued || out.frozen){ try{ storeSoon(); }catch(err){} }
+  if(out.rolled || out.made || out.queued || out.frozen || out.retired){ try{ storeSoon(); }catch(err){} }
   return out;
 }
 function fcSweepNow(){
@@ -5545,7 +5621,8 @@ function fcSweepNow(){
 function fcSweepHtml(){
   if(!FCSW.ran) return '';
   const done = FCSW.rolled || FCSW.made || FCSW.queued;
-  const ice = (FCSW.frozen ? ' &middot; <b>' + FCSW.frozen + '</b> frozen (In-Active asset)' : '');
+  const ice = (FCSW.frozen ? ' &middot; <b>' + FCSW.frozen + '</b> frozen (In-Active asset)' : '') +
+    (FCSW.retired ? ' &middot; <b>' + FCSW.retired + '</b> one-time schedule(s) retired' : '');
   const msg = done
     ? 'Caught up <b>' + FCSW.rolled + '</b> missed cycle(s) &middot; <b>' + FCSW.overdue +
       '</b> set to Overdue &middot; <b>' + FCSW.queued + '</b> new PM(s) queued' + ice
@@ -7730,13 +7807,9 @@ const ALV = {tab:'all', sort:'', site:'', field:'Asset Name', q:'', page:1, size
              flt:null, sel:new Set()};
 /* Import / Export menu on Assets > List: open state only, the three entries do nothing yet */
 const IEV = {open:false};
-function alRows(){
-  let rows = ASSET_ROWS;
-  if(ALV.tab==='active')   rows = rows.filter(r=>r.st==='ACTIVE');
-  if(ALV.tab==='inactive') rows = rows.filter(r=>r.st==='INACTIVE');
-  /* the Last Update header is the sort control — it does what Recent used to do */
-  if(ALV.sort==='desc') rows = rows.slice().sort((a,b)=> a.upd < b.upd ? 1 : a.upd > b.upd ? -1 : 0);
-  if(ALV.sort==='asc')  rows = rows.slice().sort((a,b)=> a.upd > b.upd ? 1 : a.upd < b.upd ? -1 : 0);
+/* the List menu, the Filter dialog and the Search box — one set of filters, shared by
+   the Assets list and the Unscheduled page it opens */
+function alFilterRows(rows){
   if(ALV.site===AL_OTHER) rows = rows.filter(r=>!r.site);
   else if(ALV.site) rows = rows.filter(r=>r.site===ALV.site);
   /* Filter dialog: the site is the same value the List menu sets, and the location /
@@ -7752,6 +7825,20 @@ function alRows(){
     rows = rows.filter(r=>String(pick(r)||'').toLowerCase().includes(q));
   }
   return rows;
+}
+/* the active assets with no schedule set — the list behind the No Schedule count */
+function alUnschedBase(){ return ASSET_ROWS.filter(r=>r.st==='ACTIVE' && !alHasSched(r.no)); }
+function alUnschedCount(){ return alFilterRows(alUnschedBase()).length; }
+function alRows(){
+  let rows = AL_UNSCHED ? alUnschedBase() : ASSET_ROWS;
+  if(!AL_UNSCHED){
+    if(ALV.tab==='active')   rows = rows.filter(r=>r.st==='ACTIVE');
+    if(ALV.tab==='inactive') rows = rows.filter(r=>r.st==='INACTIVE');
+    /* the Last Update header is the sort control — it does what Recent used to do */
+    if(ALV.sort==='desc') rows = rows.slice().sort((a,b)=> a.upd < b.upd ? 1 : a.upd > b.upd ? -1 : 0);
+    if(ALV.sort==='asc')  rows = rows.slice().sort((a,b)=> a.upd > b.upd ? 1 : a.upd < b.upd ? -1 : 0);
+  }
+  return alFilterRows(rows);
 }
 /* 'OTHER' is the rows with no system site (image-2's N/A) */
 const AL_OTHER = 'OTHER';
@@ -7821,6 +7908,7 @@ function alTableHtml(){
 }
 /* the All list has no bulk status button — the Active / Inactive views do */
 function alBulkTarget(){
+  if(AL_UNSCHED) return 'In-Active';      /* the Unscheduled page deactivates with the same button */
   const view = ALV.tab;
   if(!view || view === 'all') return '';
   return view === 'inactive' ? 'Active' : 'In-Active';      /* flip towards the other list */
@@ -7830,9 +7918,13 @@ function alBulkHtml(){
   if(!to) return '';
   const n = ALV.sel.size;
   const on = to === 'Active';
+  const unsched = (!AL_UNSCHED && ALV.tab === 'active')
+    ? `<a class="btn al-bulk-nosched" href="#/assets/unscheduled">${icon('cal','i')}No Schedule
+         <b>${alUnschedCount()}</b></a>` : '';
   return `<div class="al-bulk">
     <button class="btn ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"${n?'':' disabled'}>
       ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>
+    ${unsched}
     <span class="al-bulk-t">${n ? n + ' asset(s) selected' : 'Select one or more assets to change their status'}</span>
   </div>`;
 }
@@ -7840,14 +7932,14 @@ function alPageBody(){
   return `<div class="card" id="alWrap">
     <div class="al-bar">
       <div class="al-left">
-        <div class="pm-pills">
+        ${AL_UNSCHED ? '' : `<div class="pm-pills">
           <button class="pm-pill ${ALV.tab==='all'?'on':''}" data-act="al-tab" data-t="all">
             All <span class="pm-cnt">${alPillCount('all')}</span></button>
           <button class="pm-pill ${ALV.tab==='active'?'on':''}" data-act="al-tab" data-t="active">
             Active <span class="pm-cnt">${alPillCount('active')}</span></button>
           <button class="pm-pill ${ALV.tab==='inactive'?'on':''}" data-act="al-tab" data-t="inactive">
             Inactive <span class="pm-cnt">${alPillCount('inactive')}</span></button>
-        </div>
+        </div>`}
         <div class="al-menu-wrap">
           <button class="pm-pill status al-listbtn ${ALV.site?'on':''}" data-act="al-menu">${icon('filter','i')}<span>List</span>${icon('chev','i')}</button>
           ${alMenuHtml()}
@@ -7855,8 +7947,8 @@ function alPageBody(){
       </div>
       <div class="al-right">
         <button class="btn btn-sm${alFilterOn()?' pm-filter has':''}" data-act="al-filter">${icon('filter','i')}Filter${alFilterOn()?'<span class="pm-fdot"></span>':''}</button>
-        <button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
-        ${ieWrapHtml()}
+        ${AL_UNSCHED ? '' : `<button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
+        ${ieWrapHtml()}`}
       </div>
     </div>
     ${alChips()}
@@ -7931,7 +8023,7 @@ function handleAlAct(el){
       if(!nos.length){ toast('Select at least one asset first'); break; }
       const n = alSetStatus(nos, to);
       ALV.sel.clear();
-      refreshAl();
+      if(AL_UNSCHED) render(); else refreshAl();
       toast(n + ' asset(s) set to ' + to);
       break;
     }
@@ -7939,6 +8031,7 @@ function handleAlAct(el){
   }
 }
 function assetsList(){
+  AL_UNSCHED = false;                  /* the list, not the Unscheduled page it opens */
   ALV.page = ALV.page || 1;
   return pageHead({crumb:['Assets','List'], title:'Assets', sub:'List of Assets',
     body: alPageBody()});
@@ -10945,7 +11038,7 @@ function asSchedTableHtml(){
           <td><input type="checkbox" data-act="as-check" data-sec="${sec}" data-id="${esc(r.id)}" ${v.sel.has(r.id)?'checked':''}></td>
           <td class="num">${start+i+1}</td>
           <td class="mc-key">${esc(r.n)}</td>
-          <td class="muted">${esc(schFreq(r.every, r.unit))}</td>
+          <td class="muted">${r.once?'One time only':esc(schFreq(r.every, r.unit))}</td>
           <td class="muted">${esc(schTimeLabel(r.time))}</td></tr>`; }).join('')}
       ${slice.length?'':`<tr><td colspan="5" class="muted" style="text-align:center;padding:22px">No schedule type matches that search.</td></tr>`}
     </tbody></table></div>`;
@@ -11041,13 +11134,21 @@ function asSchedPanel(sec){
   const cur = v.id ? AS_ROWS[sec].find(r=>r.id===v.id) : null;
   const units = ['Day','Week','Month','Year'];
   const val = (k, d) => esc((cur && cur[k] !== undefined && cur[k] !== '') ? cur[k] : (d === undefined ? '' : d));
+  /* a one-time type never repeats: it generates a single work order and no schedule
+     after it, which is why the repeat fields below go dead when it is picked */
+  const once = !!(cur && cur.once);
   const form = `<div class="mc-form">
       <div class="frow"><label>Name</label><span class="colon">:</span>
         <div><input class="inp" id="asName" value="${esc(cur?cur.n:'')}" placeholder="e.g. Quarterly"></div></div>
+      <div class="frow"><label>Schedule use <span class="npm-info" title="A one-time type generates one work order and no next maintenance date">i</span></label><span class="colon">:</span>
+        <div><select class="inp" id="asOnce">
+            <option value=""${once?'':' selected'}>Repeatable</option>
+            <option value="1"${once?' selected':''}>One time only</option>
+          </select>${once?'<div class="as-hint">One-time type: the schedule is not repeated once its work order is generated.</div>':''}</div></div>
       <div class="frow"><label>Repeats every</label><span class="colon">:</span>
         <div class="as-every">
-          <input class="inp" id="asEvery" value="${esc(cur?(cur.every||1):1)}" inputmode="numeric" placeholder="1">
-          <select class="inp" id="asUnit">
+          <input class="inp" id="asEvery" value="${esc(cur?(cur.every||1):1)}" inputmode="numeric" placeholder="1"${once?' disabled':''}>
+          <select class="inp" id="asUnit"${once?' disabled':''}>
             ${units.map(u=>`<option ${((cur&&cur.unit)||'Day')===u?'selected':''}>${u}</option>`).join('')}
           </select>
         </div></div>
@@ -11238,6 +11339,7 @@ function handleAsAct(el){
       const row = {id:'as'+(++AS_SEQ), n, r:asRemarkVal()};
       if(sec==='location'){ row.site = asReadSite(); row.secs = asReadSecs(); }
       if(sec==='sched'){
+        row.once = asReadVal('asOnce') === '1';
         row.every = asReadNum('asEvery', 1); row.unit = asReadVal('asUnit', 'Day');
         row.time = asReadVal('asTime', '00:00');
         row.disDay = asReadVal('asDisDay'); row.disMonth = asReadVal('asDisMonth');
@@ -11255,6 +11357,7 @@ function handleAsAct(el){
       r.n = n; r.r = asRemarkVal();
       if(sec==='location'){ r.site = asReadSite(); r.secs = asReadSecs(); }
       if(sec==='sched'){
+        r.once = asReadVal('asOnce') === '1';
         r.every = asReadNum('asEvery', 1); r.unit = asReadVal('asUnit', 'Day');
         r.time = asReadVal('asTime', '00:00');
         r.disDay = asReadVal('asDisDay'); r.disMonth = asReadVal('asDisMonth');
@@ -12142,6 +12245,7 @@ const VIEWS = {
   'corrective/overview':correctiveOverview, 'corrective/new':newCmForm, 'corrective/list':correctiveList,
   'corrective/report':correctiveReport,
   'assets/overview':assetsOverview, 'assets/list':assetsList, 'assets/new':assetNew, 'assets/import':assetsImport,
+  'assets/unscheduled':unscheduledPage,
   'assets/summary':assetsSummary, 'assets/report':assetsReport,
   'scm/overview':scmOverview, 'scm/new':newRequestForm, 'scm/pending':scmPending, 'scm/report':scmReport,
   'wir/overview':()=>docOverview('WIR'), 'wir/new':()=>docNew('WIR'), 'wir/pending':()=>docPending('WIR'), 'wir/report':()=>docReport('WIR'),
@@ -13321,8 +13425,7 @@ document.addEventListener('change', e=>{
       if(a && !NPM.site) NPM.site = npmSiteNameForAsset(a.site);
       renderKeepScroll(); return;
     }
-    if(npm==='gen'){ NPM.gen = v; renderKeepScroll(); return; }   /* keep the picked frequency */
-    if(npm==='sched'){ NPM.sched = v; npmSyncCreate(); return; }
+    if(npm==='sched'){ NPM.sched = v; renderKeepScroll(); return; }   /* the hint follows the type */
     if(npm==='tpl'){
       NPM.tpl = v;
       const t = TEMPLATES.find(x=>x.code===v);
@@ -13831,7 +13934,7 @@ const storeRefs = () => ({
   MC_ACTIONSR, MC_CLIENTS, MC_COLS, MC_LABEL, MC_PARTS, MC_PART_NAMES,
   MC_PROBLEMS, MC_PROBLEMSR, MC_REFS, MC_ROWS, MC_SCOPES, MC_SCOPESR,
   MC_SIDED, MC_STATUS, MC_VEHICLES, METERS, MODULES, MON,
-  NA_TABS, NPM, NPM_RESET, NPM_SCHED, OPTION_SETS, OPT_TYPE_LABEL,
+  NA_TABS, NPM, NPM_RESET, OPTION_SETS, OPT_TYPE_LABEL,
   OPT_TYPE_PREFIX, PC, PC_RESET, PERM_SECTIONS, PMR_PICKED,
   PMR_TIP, PMR_UPDATES, PMV, PM_ACTION_KIDS,
   PM_BOOK, PM_DAYS, PM_GRPS, PM_LOCS, PM_ORDER, PM_ROWS, CM_BOOK,
@@ -16119,7 +16222,8 @@ function alChips(){
   var flt = ALV.flt || {};
   if(flt.locs && flt.locs.length) out.push(['loc', 'Asset Location', flt.locs.join(', ')]);
   if(flt.secs && flt.secs.length) out.push(['sec', 'Asset Section', flt.secs.join(', ')]);
-  if(ALV.tab === 'active' || ALV.tab === 'inactive')
+  /* the Unscheduled page has no status to choose, so it shows no Status chip */
+  if(!AL_UNSCHED && (ALV.tab === 'active' || ALV.tab === 'inactive'))
     out.push(['status', 'Status', ALV.tab === 'active' ? 'Active' : 'Inactive']);
   if(!out.length) return '';
   return '<div class="pm-fv"><span class="pm-fv-t">Filtered Values</span>'
@@ -16850,4 +16954,51 @@ function tplSeedWorkOrders(){
   /* persist the cleaned lists so the next browser opens the same data */
   setTimeout(function(){ try{ storeSave(); }catch(e){} }, 80);
   return true;
+}
+
+/* ============================================================
+   Round 53 — the settings list is the one source of Schedule Types,
+   a one-time type, and the Unscheduled page behind the No Schedule count.
+   ============================================================ */
+
+/* the Schedule Type values on New PM are the ones Settings → Assets → Schedule Type holds
+   (the same list the Asset Schedule tab reads) — there is no second, hard-coded list */
+function npmSchedNames(){
+  return (typeof schTypeList === 'function' ? schTypeList() : []).map(t=>t.l).filter(Boolean);
+}
+/* the line under the Schedule Type field: a one-time type says what it will do */
+function npmSchedHint(){
+  if(!NPM.sched) return '';
+  return schIsOnce(NPM.sched)
+    ? 'This type is one time only — it generates a single work order and no repeating schedule'
+    : '';
+}
+/* an asset is scheduled when either source holds a schedule for it: the asset's own
+   Schedule tab, or the schedules the Forecast / Schedule list reads */
+function alHasSched(no){
+  if(typeof schCount === 'function' && schCount(no) > 0) return true;
+  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : []).some(s=>s.asset === no);
+}
+/* a one-time schedule is finished once its work order is raised: the forecast row and the
+   asset's schedule item both go, so nothing further is generated for that type */
+function fcRetire(asset, type){
+  const left = (SCH_DATA[asset] || []).filter(x=>x.k !== type);
+  if(left.length) SCH_DATA[asset] = left; else delete SCH_DATA[asset];
+  const i = FC_ROWS.findIndex(r=>r.id === asset + '::' + type);
+  if(i >= 0) FC_ROWS.splice(i, 1);
+  return true;
+}
+
+/* ---------- Assets → Unscheduled ----------
+   The Assets list on the rows that carry no schedule at all: the same card, the same
+   toolbar, the same table and the same footer — a drill-down of the Active tab, not a
+   second list with its own rules. The pills, Generate QR Code and the Import / Export
+   menu are the parts that would not mean anything here, so they are not drawn. */
+var AL_UNSCHED = false;
+function unscheduledPage(){
+  AL_UNSCHED = true;
+  ALV.tab = 'active'; ALV.page = 1; ALV.sel.clear();
+  return pageHead({crumb:['Assets','Unscheduled'], title:'Unscheduled',
+    sub:'Active assets that have no maintenance schedule',
+    body: alPageBody()});
 }

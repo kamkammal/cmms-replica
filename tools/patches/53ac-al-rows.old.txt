@@ -1,0 +1,8 @@
+function alRows(){
+  let rows = ASSET_ROWS;
+  if(ALV.tab==='active')   rows = rows.filter(r=>r.st==='ACTIVE');
+  if(ALV.tab==='inactive') rows = rows.filter(r=>r.st==='INACTIVE');
+  /* the Last Update header is the sort control — it does what Recent used to do */
+  if(ALV.sort==='desc') rows = rows.slice().sort((a,b)=> a.upd < b.upd ? 1 : a.upd > b.upd ? -1 : 0);
+  if(ALV.sort==='asc')  rows = rows.slice().sort((a,b)=> a.upd > b.upd ? 1 : a.upd < b.upd ? -1 : 0);
+  if(ALV.site===AL_OTHER) rows = rows.filter(r=>!r.site);
