@@ -78,8 +78,16 @@ never change); nothing at runtime reads them, and `node tools/build-app.mjs` sti
 Build both zips with:
 
 ```powershell
-node tools/ship.mjs 50 --full     # update-50.zip + full.zip
+node tools/ship.mjs 51 --full                                   # update-51.zip + full.zip
+node tools/ship.mjs 51 --patch-rounds 50                        # a delivery that only fixes round 50
 ```
+
+**One delivery, one number.** Every zip that goes out carries a round number of its own, even
+when it only repairs what the round before it did — a rebuild never reuses a name you may
+already have in Downloads (which is how a browser ends up saving `…-50 (2).zip` and nobody can
+tell which build is which). The build tag in `src/index.js` moves with it
+(`/assets/app.css?v=list-dress-3`, `/api/health` → `"build":"list-dress-3"`), so the payload
+can always be identified without trusting the file name.
 
 `mcube-cmms-full.zip` is the whole project — every patch since round 1, `dev/`, `tools/`,
 `tests/` — for a new machine or to restore a lost patch folder (`npm install` + `npx wrangler

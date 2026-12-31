@@ -2,14 +2,22 @@
 /**
  * Build the two zips this project ships with.
  *
- *   node tools/ship.mjs 50          → mcube-cmms-update-50.zip
- *   node tools/ship.mjs 50 --full   → both zips (adds mcube-cmms-full.zip)
+ *   node tools/ship.mjs 51                → mcube-cmms-update-51.zip
+ *   node tools/ship.mjs 51 --full         → both zips (adds mcube-cmms-full.zip)
+ *   node tools/ship.mjs 51 --patch-rounds 50
+ *                                         → a delivery that fixes the previous round's
+ *                                           work rather than adding a new one
+ *
+ * One delivery, one number: every zip that goes out carries a round number of its own,
+ * even when it only fixes what the round before it did — a rebuild never reuses the
+ * name of a zip the reader may already have in Downloads.
  *
  * The update zip is an overlay, so it carries only what the site runs on:
  *
  *   · the deploy set below — the built bundle, the Worker sources, the build inputs
  *     it is worth keeping in step, the docs and the end-to-end test;
- *   · the patch files of THIS round only (tools/patches/50*).
+ *   · the patch files that are new to the reader — this round's (tools/patches/51*),
+ *     plus any round named in --patch-rounds when this delivery did not add one.
  *
  * The patch files are the review trail for how app.js is cut from the WordPress
  * plugin — nothing at runtime reads them, and every earlier round's patches are
@@ -28,6 +36,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const round = (args.find((a) => /^\d+$/.test(a)) || '').padStart(2, '0');
 const withFull = args.includes('--full');
+const prIdx = args.indexOf('--patch-rounds');
+const patchRounds = prIdx >= 0 && args[prIdx + 1]
+  ? args[prIdx + 1].split(',').map((n) => n.trim().padStart(2, '0'))
+  : [round];
 
 if (!round || round === '00') {
   console.error('usage: node tools/ship.mjs NN [--full]');
@@ -63,9 +75,9 @@ const DEPLOY = [
   'CLEAN-SHEET.md'
 ];
 
-/* this round's patches, added on top */
+/* the patches that are new to the reader, added on top */
 const patches = fs.readdirSync(path.join(root, 'tools/patches'))
-  .filter((n) => n.startsWith(round))
+  .filter((n) => patchRounds.some((r) => n.startsWith(r)))
   .sort()
   .map((n) => 'tools/patches/' + n);
 
@@ -86,7 +98,9 @@ const zip = (out, list) => {
 
 console.log(`round ${round}`);
 zip(`mcube-cmms-update-${round}.zip`, files);
-if (patches.length) console.log(`  (${patches.length} patch file${patches.length > 1 ? 's' : ''} from this round, no earlier ones)`);
+if (patches.length) {
+  console.log(`  (${patches.length} new patch file${patches.length > 1 ? 's' : ''}: ${patches.map((p) => p.split('/').pop()).join(', ')})`);
+}
 
 if (withFull) {
   const skip = ['node_modules', '.devdata', '.git', '.arena', 'dist', 'out', 'build'];
