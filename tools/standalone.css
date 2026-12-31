@@ -387,3 +387,21 @@ html, body {
    The .pm-card lists are already padded, so they are left alone. ---- */
 #view .tbl-wrap { margin-left: 16px; margin-right: 16px; }
 #view .pm-card .tbl-wrap { margin-left: 0; margin-right: 0; }
+
+/* ---- and no rule inside a list card may run into the panel's border ----------
+   A card draws hairlines under its title and under its toolbar, and a footer draws one
+   above itself — all of them edge to edge, while the register inside is inset 16px. That
+   is what made a line look as if it were welded to the panel's border. Inside a card that
+   holds a list the register's own emerald band and its footer do the dividing, so those
+   card-level rules are dropped, and every footer line is held to the same 16px. ---- */
+#view .lst-card > .card-h,
+#view .lst-card .toolbar,
+#view .lst-card .maint-search { border-bottom: 0; }
+
+#view .lst-foot,
+#view .set-foot,
+#view .fc-foot,
+#view .maint-foot { margin-left: 16px; margin-right: 16px; padding-left: 0; padding-right: 0; }
+
+/* the bulk row under the Forecast table draws a line too, and the same 16px holds it */
+#view .fc-bulk { margin-left: 16px; margin-right: 16px; }

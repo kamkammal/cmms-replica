@@ -157,8 +157,29 @@ function lstFixPager(pg){
 }
 
 /* the footer line + pager under a table that has none of its own */
+/* the card that holds a list is marked, so the rules that divide a card (the line under
+   its title, under its toolbar, over its footer) can be held to the register's 16px
+   instead of running into the panel's own border */
+function lstCard(t){
+  const card = t.closest('.card');
+  if(!card) return null;
+  if(!card.classList.contains('lst-card')) card.classList.add('lst-card');
+  /* the register IS the card's padding on Preventive / Corrective / Assets: nothing to add */
+  const pad = parseFloat(getComputedStyle(card).paddingLeft) || 0;
+  return { card: card, padded: pad >= 16 };
+}
+
 function lstDressTable(t){
   if(t.classList.contains('lst-skip')) return;
+
+  /* the 16px inset is set here as well as in the stylesheet: a page that renders a table
+     without a .tbl-wrap (or with its own margins) cannot end up flush against the border */
+  const owner = lstCard(t);
+  const wrap0 = lstWrap(t);
+  if(owner && !owner.padded && wrap0 && wrap0 !== t){
+    if(wrap0.style.marginLeft !== '16px') wrap0.style.marginLeft = '16px';
+    if(wrap0.style.marginRight !== '16px') wrap0.style.marginRight = '16px';
+  }
 
   const rows = lstRows(t);
   const total = rows.length;
@@ -205,6 +226,7 @@ function lstDress(){
   try{
     [].forEach.call(view.querySelectorAll('.pg'), lstFixPager);
     [].forEach.call(view.querySelectorAll('table.tbl'), function(t){
+      lstCard(t);                       /* every list card, paged here or by the page */
       const own = lstOwnPager(t);
       if(own) lstDressOwnFoot(own);
       else lstDressTable(t);

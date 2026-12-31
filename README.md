@@ -510,6 +510,18 @@ Rows that need more height keep it: an avatar, a two-line cell or an action butt
 row taller instead of being squashed, so the Overview lists stay readable while the band,
 the type and the footer match the register exactly.
 
+The register sits **16px inside its panel** on both sides — the emerald band, the rows and
+the footer line all start and stop on that line, so nothing is welded to the panel's border.
+A rounded `.card` has no padding, so the inset is applied for every list (and set inline by
+`50a-list-dress.js` as well as in the stylesheet, which is why a list rendered without a
+`.tbl-wrap` cannot slip out to the edge). Inside a card that holds a list the card's own
+dividers — under the title, under the toolbar, over the footer — are dropped, because the
+band and the footer already divide the register; a line that ran edge to edge was the thing
+that made the border look like part of the table.
+
+`public/index.html` references its assets with the build tag (`/assets/app.css?v=list-dress-2`),
+so a deploy can never pair a fresh page with the previous stylesheet from the cache.
+
 | Where | Lists |
 | --- | --- |
 | Registers | Preventive, Corrective, Assets (they were the reference) |

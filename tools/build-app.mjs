@@ -528,12 +528,18 @@ const appMarkup = template
 
 const wrappedMarkup = `<div id="mcube-app" class="mcube-app mcube-app-embed">\n${appMarkup}\n</div>`;
 
+/* every asset reference carries the build tag: the static assets are cached, and a
+ * browser must never pair a new index.html with the previous deploy's stylesheet —
+ * that is how a fixed list keeps looking broken after an update. */
+const buildTag = (read(path.join(root, 'src/index.js')).match(/build:\s*'([^']+)'/) || [])[1] || 'dev';
+const asset = (p) => p + '?v=' + encodeURIComponent(buildTag);
+
 const indexHtml = shell
-  .replace('<!--MCUBE HEAD-->', '<link rel="stylesheet" href="/assets/app.css">')
+  .replace('<!--MCUBE HEAD-->', `<link rel="stylesheet" href="${asset('/assets/app.css')}">`)
   .replace('<!--MCUBE APP MARKUP-->', wrappedMarkup)
   .replace(
     '<!--MCUBE SCRIPTS-->',
-    '<script src="/assets/config.js"></script>\n<script src="/assets/tpl-data.js"></script>\n<script src="/assets/app.js"></script>',
+    `<script src="${asset('/assets/config.js')}"></script>\n<script src="${asset('/assets/tpl-data.js')}"></script>\n<script src="${asset('/assets/app.js')}"></script>`,
   );
 
 write(path.join(root, 'public/index.html'), indexHtml);
