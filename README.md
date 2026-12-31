@@ -483,6 +483,12 @@ squeezed into the space left under it:
   All is always Active + Inactive and the numbers follow whatever the Filter dialog is doing.
 - **List** (the site menu) is the light-blue menu button, like the **Status** button on the other
   two lists, and turns teal while a site is chosen.
+- All three lists use **one pill size** — the Assets tab group is the reference, so Preventive's
+  Relevant / Today / All / bookmark tabs and the **Status** buttons follow it (12 px, 6 × 11
+  padding) instead of sitting a half-pixel larger.
+- The register keeps **16 px side margins** inside the card, the same inset Preventive and
+  Corrective get from `.pm-card`, so the emerald band and the footer line up with those two lists
+  rather than touching the card's edge.
 - The table wears the same dress as the other two: emerald header band with white uppercase
   column names, identical cell padding / font size, and a **45 px row height** so the borders sit
   at the same rhythm down the list. The `Under PM` / `Faulty` badge moved onto the Asset No. line,
