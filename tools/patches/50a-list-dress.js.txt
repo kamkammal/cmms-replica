@@ -76,7 +76,7 @@ function lstOwnPager(t){
   const notMine = function(n){ return n && !n.closest('.lst-foot'); };
 
   /* .lst-foot is our own footer — never mistake it for the page's */
-  const known = panel.querySelector('.pm-foot:not(.lst-foot), .al-foot, .fc-foot, .set-foot');
+  const known = panel.querySelector('.pm-foot:not(.lst-foot), .al-foot, .fc-foot, .set-foot, .maint-foot');
   if(known) return known;
   const pg = [].filter.call(panel.querySelectorAll('.pg'), notMine)[0];
   if(pg) return pg;
@@ -97,9 +97,9 @@ function lstDressOwnFoot(f){
   f.dataset.lstFootDone = '1';
   const known = f.classList.contains('pm-foot') || f.classList.contains('al-foot') ||
                 f.classList.contains('fc-foot') || f.classList.contains('set-foot');
-  if(!known){
+  if(!known && !f.classList.contains('pg')){
     /* a hand-written footer carries its own colours and padding inline: drop them
-       so the site rule reaches it */
+       so the site rule reaches it (a bare .pg is just the pager, not a footer) */
     f.classList.add('lst-foot');
     f.removeAttribute('style');
   }

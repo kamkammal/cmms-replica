@@ -62,7 +62,27 @@ $z = Get-ChildItem "$env:USERPROFILE\Downloads\mcube-cmms-update-43*.zip" | Sort
 Run it from the project folder. Swap the tail for `; npm run deploy` if you deploy by hand
 instead of from git.
 
-`mcube-cmms-full.zip` is the whole project, for a new machine (`npm install` + `npx wrangler
+What the overlay carries, so the size stays honest (round 50: 26 files, 438 KB):
+
+| In the update zip | Why |
+| --- | --- |
+| `public/assets/*`, `public/index.html` | the bundle the Worker serves — this is the round |
+| `src/*`, `wrangler.jsonc`, `package.json` | the Worker itself |
+| `tools/build-app.mjs`, `tools/standalone.css`, `tools/tpl-data.js`, `tools/seed.mjs`, `tools/ship.mjs` | the build stays reproducible on your machine |
+| `tools/patches/NN*` — **this round's patches only** | the review trail for that round; earlier rounds' patches are already in your tree |
+| `README.md`, `DEPLOY*.md`, `CLEAN-SHEET.md`, `tests/e2e.py` | the docs and the end-to-end test |
+
+Earlier rounds' patch files are deliberately **not** re-sent (they are ~88 KB of the zip and
+never change); nothing at runtime reads them, and `node tools/build-app.mjs` still rebuilds
+`public/assets/app.js` byte-for-byte from the overlay plus the patches already in the tree.
+Build both zips with:
+
+```powershell
+node tools/ship.mjs 50 --full     # update-50.zip + full.zip
+```
+
+`mcube-cmms-full.zip` is the whole project — every patch since round 1, `dev/`, `tools/`,
+`tests/` — for a new machine or to restore a lost patch folder (`npm install` + `npx wrangler
 login` needed). Step-by-step, including why the commands are one line each, is in
 [DEPLOY-WINDOWS.md](DEPLOY-WINDOWS.md#updating-an-existing-install).
 
