@@ -1,0 +1,6 @@
+    '<div class="fcg-grid2">'+
+      '<div><label class="fcg-lab2" for="fcgStartR">Start Date</label>'+
+        '<input class="inp fcg-inp" id="fcgStartR" type="date" data-fcg="start" value="'+esc(FCG.start)+'" placeholder="Start Date"></div>'+
+      '<div><label class="fcg-lab2" for="fcgEnd">End Date</label>'+
+        '<input class="inp fcg-inp" id="fcgEnd" type="date" data-fcg="end" value="'+esc(FCG.end)+'" placeholder="End Date"></div>'+
+    '</div>';

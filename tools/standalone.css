@@ -258,3 +258,42 @@ html, body {
 
 /* and the card closes with the same breathing room the other two lists get from .pm-card */
 #alWrap { padding-bottom: 14px; }
+
+/* ---- the range picker (rgp) — one calendar field used by every from/to field.
+   Same look as the Date Range box the Staff Logs pages had, but scoped to its own key so
+   several can sit on one page, and floating high enough (320) to open above the Filter
+   dialog's 300. ---- */
+.rgp { position: relative; }
+.rgp-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; background: #fff; }
+.rgp-btn > svg { flex: none; color: var(--muted); }
+.rgp-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rgp-txt.ph { color: var(--muted); }
+.rgp-x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  border-radius: 50%; color: var(--muted); flex: none; }
+.rgp-x:hover { background: var(--surface-2); color: var(--ink); }
+.rgp-x.hide { display: none; }
+.rgp-pop { display: none; position: absolute; z-index: 320; top: calc(100% + 6px); left: 0; width: 272px; padding: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 40px rgba(14, 27, 44, .18); }
+.rgp.open .rgp-pop { display: block; }
+.rgp-h { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
+.rgp-h b { font-size: 12.5px; }
+.rgp-nav { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line);
+  border-radius: 6px; background: #fff; color: var(--ink-2); cursor: pointer; }
+.rgp-nav:hover { background: var(--surface-2); }
+.rgp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.rgp-wd { padding: 2px 0; font-size: 10px; font-weight: 650; color: var(--muted); text-align: center; }
+.rgp-day { padding: 6px 0; font-size: 11.5px; text-align: center; border-radius: 7px; color: var(--ink); cursor: pointer; }
+.rgp-day:hover { background: var(--surface-2); }
+.rgp-day.empty, .rgp-day.empty:hover { background: transparent; cursor: default; }
+.rgp-day.today { box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; }
+.rgp-day.in { border-radius: 0; background: var(--brand-soft); color: var(--brand-ink); }
+.rgp-day.edge { background: var(--brand); color: #fff; font-weight: 700; }
+.rgp-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px;
+  padding-top: 8px; border-top: 1px solid var(--line-2); }
+
+/* where the field sits on each page */
+.maint-range-wrap .rgp { width: 230px; }
+.fcg-grid2 .rgp { width: 100%; }
+.fcg-grid2 .rgp-btn { height: 38px; }
+#flModal [data-flf="date"] .rgp { max-width: 340px; }
+#flModal .rgp-pop { z-index: 320; }

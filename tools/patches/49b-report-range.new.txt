@@ -1,0 +1,1 @@
+${fld('Date range', rgpHtml('report:' + (location.hash || '#/'))) }

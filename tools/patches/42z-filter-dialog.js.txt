@@ -167,11 +167,9 @@ function flStatusHtml(){
 }
 function flDateHtml(){
   var label = FLV.target === 'pm' ? 'Planned Date Range' : 'Event Date Range';
+  var key = FLV.target === 'pm' ? 'fl-pm' : 'fl-cm';
   return '<div data-flf="date"><label class="gs-lab">' + label + ' :</label>'
-    + '<div style="display:flex;align-items:center;gap:7px">'
-    + '<input class="inp" data-fl-from type="date" value="' + esc(FL.from) + '">'
-    + '<span class="muted">-</span>'
-    + '<input class="inp" data-fl-to type="date" value="' + esc(FL.to) + '"></div></div>';
+    + rgpHtml(key, { ph:'Leave blank to show all dates' }) + '</div>';
 }
 function flModalHtml(){
   var body = flFields().map(function(k){
@@ -320,6 +318,7 @@ document.addEventListener('input', function(e){
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' && e.keyCode !== 27) return;
   if(!document.getElementById('flModal')) return;
+  if(typeof RGPV !== 'undefined' && RGPV.open) return;   /* the open calendar eats Escape */
   if(FLV.open){ FLV.open = ''; flRepaintAll(); return; }
   flClose();
 });

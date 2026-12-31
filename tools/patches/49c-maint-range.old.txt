@@ -1,0 +1,15 @@
+<div class="maint-range-wrap">
+          <button class="maint-range ${rangeSet?'is-set':''} ${MAINT.pick?'on':''}" data-act="maint-range"
+            aria-haspopup="dialog" aria-expanded="${MAINT.pick?'true':'false'}" title="Pick a start and end date">
+            ${icon('cal','i')}<span>${esc(maintRangeLabel())}</span></button>
+          <div class="maint-pop ${MAINT.pick?'show':''}" id="maintPop" role="dialog" aria-label="Date range">
+            <div class="fld"><label for="maintStart">Start date</label>
+              <input class="inp" id="maintStart" type="date" data-maint-date="start" value="${esc(MAINT.start)}"></div>
+            <div class="fld"><label for="maintEnd">End date</label>
+              <input class="inp" id="maintEnd" type="date" data-maint-date="end" value="${esc(MAINT.end)}"></div>
+            <div class="maint-pop-acts">
+              <button class="btn btn-sm" data-act="maint-range-clear">Clear</button>
+              <button class="btn btn-sm btn-primary" data-act="maint-range-done">Done</button>
+            </div>
+          </div>
+        </div>

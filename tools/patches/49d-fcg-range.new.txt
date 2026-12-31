@@ -1,0 +1,3 @@
+    '<div class="fcg-grid2">'+
+      rgpHtml('fcg', { ph:'Select the start and end date', title:'Generate for a date range' })+
+    '</div>';

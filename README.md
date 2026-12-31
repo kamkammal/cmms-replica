@@ -475,6 +475,57 @@ squeezed into the space left under it:
 - Choosing an **Asset Section** fills **Asset Location** with that section's location (and, as
   before, fills the site). If Location already holds values the pick leaves it alone.
 
+## Date ranges — one calendar field, used everywhere
+
+Every from/to field in the app is the **same component** (`49a-range-picker.js.txt`, mounted
+by `rgpHtml()`): the box shows `10 Dec 2026 - 14 Dec 2026`, clicking it opens a Monday-first
+calendar, the first click sets the start, the second sets the end, and the small `×` (or
+**Clear**) empties it. An empty box means "no range". Escape closes the calendar before it
+closes anything else around it, and the popover floats at `z-index: 320`, above the Filter
+dialog's fields, so it works inside that dialog too.
+
+| Page | Field | Key |
+| --- | --- | --- |
+| Administration → Logs | Date Range | `log-admin` |
+| Administration → Staff Records → *person* → Logs | Date Range | `log-staff` |
+| Preventive → List → Filter | Planned Date Range | `fl-pm` |
+| Corrective → List → Filter | Event Date Range | `fl-cm` |
+| Preventive → Report | Date range | `report:#/preventive/report` |
+| SCM / Project → Report | Date range | `report:#/scm/report` |
+| WIR → Report | Date range | `report:#/wir/report` |
+| WCR → Report | Date range | `report:#/wcr/report` |
+| Assets → *asset* → Maintenance | Start / End date | `maint` |
+| Preventive → Forecast → Generate (**Date Range** mode) | Start / End date | `fcg` |
+
+The report pages used to show two typed-in demo dates (`2026-11-01` → `2026-12-08`); they now
+start empty, like the log pages.
+
+**Reusing it on another page** — the widget knows nothing about logs, filters or assets:
+
+```js
+// in any view's HTML
+${fld('Date range', rgpHtml('orders', { ph: 'Any dates' }))}
+
+// where the value should live (optional — without this it keeps its own copy)
+rgpBind('orders', {
+  get: function(){ return { from: ORDER.from, to: ORDER.to }; },
+  set: function(from, to){ ORDER.from = from; ORDER.to = to; }
+});
+rgpOnChange('orders', function(from, to){ refreshOrders(); });
+
+rgpValue('orders')            // { from:'2026-12-10', to:'2026-12-14' }
+rgpSet('orders', a, b)        // write, repaint, fire the callback
+rgpClear('orders')            // empty it
+rgpText('orders')             // "10 Dec 2026 - 14 Dec 2026"
+rgpRefresh('orders')          // repaint the box from the binding
+```
+
+A key may appear any number of times (the markup is looked up by `data-rgp`, never "the first
+field on the screen"), several ranges can live on one page, and each key remembers its own
+value. The change callback fires when a range becomes **complete** or is **cleared** — not on
+the first click — so a page that re-renders itself cannot eat the open calendar half-way
+through the pick.
+
 ### Assets > List is dressed like the other two registers
 
 - **All / Active / Inactive** sit in one segmented tab group (`pm-pills`), the open tab filled

@@ -230,6 +230,7 @@ js = js + patch('35z-assets-replace.js.txt');
 js = js + patch('42z-filter-dialog.js.txt');
 js = js + patch('44a-al-chips.js.txt');
 js = js + patch('45c-al-pills.js.txt');
+js = js + patch('49a-range-picker.js.txt');
 
 /* ---- 42. Filter: one centred dialog (Filter -> Apply Filter) for the three lists ---- */
 replacePair('Filter dialog: Assets > List opens it', '42a-al-filter-open');
@@ -265,6 +266,12 @@ replacePair('Assets > List table band', '45b-al-table');
         same pagination, instead of a grey rounded band hanging under the register ---- */
 replacePair('Assets > List footer follows Preventive', '48a-al-foot');
 replacePair('Assets > List pagination follows Preventive', '48b-al-pager');
+
+/* ---- 49. one calendar range picker for the whole app ---- */
+replaceEverywhere('Range fields: the three report pages', patch('49b-report-range.old.txt'),
+  "${fld('Date range', rgpHtml('report:' + (location.hash || '#/'))) }", 3);
+replacePair('Range fields: Assets > <asset> > Maintenance', '49c-maint-range');
+replacePair('Range fields: Preventive > Forecast > Generate', '49d-fcg-range');
 
 /* ---- 41. every asset link carries the number percent-encoded, so a number or a name
         with a bracket, a space or a slash still opens the right asset ---- */

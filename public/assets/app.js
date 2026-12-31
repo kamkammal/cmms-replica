@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 132
+   Patches applied: 135
    · cloud layer
    · server auth
    · sign-in note
@@ -99,6 +99,9 @@
    · Assets > List table band
    · Assets > List footer follows Preventive
    · Assets > List pagination follows Preventive
+   · Range fields: the three report pages (×3)
+   · Range fields: Assets > <asset> > Maintenance
+   · Range fields: Preventive > Forecast > Generate
    · Asset links: dashboard search result
    · Asset links: work order detail dash
    · Asset links: PM warning line
@@ -4305,21 +4308,7 @@ function assetMaintenance(no){
     <div class="card maint-top">
       <div class="maint-top-t">Assets Maintenance - <b>${esc(a.name || a.no)}</b></div>
       <div class="maint-top-r">
-        <div class="maint-range-wrap">
-          <button class="maint-range ${rangeSet?'is-set':''} ${MAINT.pick?'on':''}" data-act="maint-range"
-            aria-haspopup="dialog" aria-expanded="${MAINT.pick?'true':'false'}" title="Pick a start and end date">
-            ${icon('cal','i')}<span>${esc(maintRangeLabel())}</span></button>
-          <div class="maint-pop ${MAINT.pick?'show':''}" id="maintPop" role="dialog" aria-label="Date range">
-            <div class="fld"><label for="maintStart">Start date</label>
-              <input class="inp" id="maintStart" type="date" data-maint-date="start" value="${esc(MAINT.start)}"></div>
-            <div class="fld"><label for="maintEnd">End date</label>
-              <input class="inp" id="maintEnd" type="date" data-maint-date="end" value="${esc(MAINT.end)}"></div>
-            <div class="maint-pop-acts">
-              <button class="btn btn-sm" data-act="maint-range-clear">Clear</button>
-              <button class="btn btn-sm btn-primary" data-act="maint-range-done">Done</button>
-            </div>
-          </div>
-        </div>
+        <div class="maint-range-wrap">${rgpHtml('maint', { ph:'Select date range', title:'Pick a start and end date' })}</div>
         <button class="btn btn-primary btn-sm" data-act="maint-apply" style="height:36px;padding:0 18px;border-radius:20px">
           ${icon('chart','i')}View Report</button>
       </div>
@@ -5365,10 +5354,7 @@ function fcGeneratePage(){
       '<div class="fcg-hint">You can select multiple schedule types. Hold Ctrl/Cmd to select multiple, or leave empty to select all.</div>'+
     '</div>'+
     '<div class="fcg-grid2">'+
-      '<div><label class="fcg-lab2" for="fcgStartR">Start Date</label>'+
-        '<input class="inp fcg-inp" id="fcgStartR" type="date" data-fcg="start" value="'+esc(FCG.start)+'" placeholder="Start Date"></div>'+
-      '<div><label class="fcg-lab2" for="fcgEnd">End Date</label>'+
-        '<input class="inp fcg-inp" id="fcgEnd" type="date" data-fcg="end" value="'+esc(FCG.end)+'" placeholder="End Date"></div>'+
+      rgpHtml('fcg', { ph:'Select the start and end date', title:'Generate for a date range' })+
     '</div>';
   return pageHead({
     crumb:['Preventive','Forecast','Generate'],
@@ -5723,7 +5709,7 @@ function preventiveReport(){
         ${fld('Location',`<select class="inp"><option>All locations</option>${LOCATIONS.SUNWAY.map(l=>`<option>${l}</option>`).join('')}</select>`)}
         ${fld('Section',`<select class="inp"><option>All sections</option>${SECTIONS.map(s=>`<option>${s}</option>`).join('')}</select>`,`Normally left blank`)}
         ${fld('Asset',`<select class="inp"><option>All assets</option>${ASSETS.map(a=>`<option>${a.no}</option>`).join('')}</select>`,`Normally left blank`)}
-        ${fld('Date range',`<div style="display:flex;gap:8px;align-items:center"><input class="inp" type="date" value="2026-11-01"><span class="muted">to</span><input class="inp" type="date" value="2026-12-08"></div>`)}
+        ${fld('Date range', rgpHtml('report:' + (location.hash || '#/'))) }
         ${fld('Include checklist',`<select class="inp"><option>Export without checklist</option><option>Export with checklist</option></select>`,`Without checklist is the default for monthly reporting`)}
       </div></div></div>
       <div class="card"><div class="card-h"><h3>PPM work orders — November 2026</h3>
@@ -7425,7 +7411,7 @@ function scmReport(){
              <button class="btn btn-primary" data-act="export">${icon('dl')}Export Work Order</button>`,
     body:`<div class="card" style="margin-bottom:14px"><div class="card-b"><div class="form-grid" style="grid-template-columns:repeat(3,1fr)">
         ${fld('Sites',`<select class="inp">${SITES.map(s=>`<option>${s.name}</option>`).join('')}</select>`)}
-        ${fld('Date range',`<div style="display:flex;gap:8px;align-items:center"><input class="inp" type="date" value="2026-11-01"><span class="muted">to</span><input class="inp" type="date" value="2026-12-08"></div>`)}
+        ${fld('Date range', rgpHtml('report:' + (location.hash || '#/'))) }
         ${fld('Type',`<select class="inp"><option>SCM</option><option>Project</option><option>Both</option></select>`)}
       </div></div></div>
       <div class="grid g-side-l" style="margin-bottom:14px">
@@ -7559,7 +7545,7 @@ function docReport(kind){
              <button class="btn btn-primary" data-act="export">${icon('dl')}Export Report</button>`,
     body:`<div class="card" style="margin-bottom:14px"><div class="card-b"><div class="form-grid" style="grid-template-columns:repeat(3,1fr)">
         ${fld('Sites',`<select class="inp">${SITES.map(s=>`<option>${s.name}</option>`).join('')}</select>`)}
-        ${fld('Date range',`<div style="display:flex;gap:8px;align-items:center"><input class="inp" type="date" value="2026-11-01"><span class="muted">to</span><input class="inp" type="date" value="2026-12-08"></div>`)}
+        ${fld('Date range', rgpHtml('report:' + (location.hash || '#/'))) }
         ${fld('Status',`<select class="inp"><option>All</option>${['draft','published','verify','confirm','ack','quoted'].map(s=>`<option>${ST[s].l}</option>`).join('')}</select>`)}
       </div></div></div>
       <div class="grid g-side-l" style="margin-bottom:14px">
@@ -14659,172 +14645,29 @@ function sfaLogStaffEdit(staff, next) {
   return true;
 }
 
-/* ---------------- the Date Range field: one box, two dates ----------------
- * A native date input cannot hold a range, so this is a small calendar popover:
- * click the field, pick the start day, pick the end day, and the box reads
- * "02 Dec 2026 - 04 Dec 2026". The x clears it, and an empty box means every
- * date is shown. Two pages use it ("staff" and "admin"), each with its own
- * remembered range. */
-var sfaRangeMonth = null;
-var sfaLogFrom = '', sfaLogTo = '';
+/* ---------------- the Date Range field ----------------
+ * Round 49: this page used to carry its own calendar popover. It is now the shared range
+ * picker (49a-range-picker.js.txt), so the two log pages and the five other range fields in
+ * the app are one component. The variables below are still the storage — the picker is bound
+ * to them — so the filters, counts and empty states in 21a / 22b read exactly what they did.
+ */
 var sfaAlogFrom = '', sfaAlogTo = '';
 
-function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
-function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
-function sfaRangeISO(d) { return d.getFullYear() + '-' + sfaRangePad(d.getMonth() + 1) + '-' + sfaRangePad(d.getDate()); }
-
-function sfaRangeGet(scope) {
-  return scope === 'admin' ? { from: sfaAlogFrom, to: sfaAlogTo } : { from: sfaLogFrom, to: sfaLogTo };
-}
-function sfaRangeSet(scope, from, to) {
-  if (scope === 'admin') { sfaAlogFrom = from; sfaAlogTo = to; }
-  else { sfaLogFrom = from; sfaLogTo = to; }
-}
-
-function sfaRangeFmt(iso) {
+function sfaRangeFmt(iso){
   if (!iso) return '';
   const parts = String(iso).split('-');
   if (parts.length !== 3) return String(iso);
   const d = Number(parts[2]), m = Number(parts[1]) - 1, y = Number(parts[0]);
   return sfaRangePad(d) + ' ' + sfaRangeMonths()[m] + ' ' + y;
 }
-
+function sfaRangePad(n) { return (n < 10 ? '0' : '') + n; }
+function sfaRangeMonths() { return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
 function sfaRangeText(scope) {
-  const r = sfaRangeGet(scope);
-  if (!r.from && !r.to) return '';
-  if (r.from && r.to) return sfaRangeFmt(r.from) + ' - ' + sfaRangeFmt(r.to);
-  if (r.from) return sfaRangeFmt(r.from) + ' - …';
-  return '… - ' + sfaRangeFmt(r.to);
+  return rgpText('log-' + (scope === 'admin' ? 'admin' : 'staff'));
 }
-
 function sfaRangeHtml(scope) {
-  const txt = sfaRangeText(scope);
-  return `<div class="sfa-range" data-sfa-range="${esc(scope || 'staff')}">
-      <button type="button" class="inp sfa-range-btn" data-sfa-range-btn>
-        <span class="sfa-range-txt${txt ? '' : ' ph'}">${esc(txt || 'Leave blank to show all dates')}</span>
-        <span class="sfa-range-clear${txt ? '' : ' hide'}" data-sfa-range-clear title="Clear dates">${icon('x','i')}</span>
-      </button>
-      <div class="sfa-range-pop"><div class="sfa-range-body"></div></div>
-    </div>`;
+  return rgpHtml('log-' + (scope === 'admin' ? 'admin' : 'staff'), { ph: 'Leave blank to show all dates' });
 }
-
-function sfaRangeBody(scope) {
-  if (!sfaRangeMonth) {
-    const now = new Date();
-    sfaRangeMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  }
-  const r = sfaRangeGet(scope);
-  const year = sfaRangeMonth.getFullYear();
-  const month = sfaRangeMonth.getMonth();
-  const first = new Date(year, month, 1);
-  const lead = (first.getDay() + 6) % 7;            /* Monday first */
-  const total = new Date(year, month + 1, 0).getDate();
-  const todayISO = sfaRangeISO(new Date());
-
-  const cells = [];
-  for (let i = 0; i < lead; i++) cells.push('<span class="sfa-day empty"></span>');
-  for (let d = 1; d <= total; d++) {
-    const iso = sfaRangeISO(new Date(year, month, d));
-    const cls = ['sfa-day'];
-    if (iso === r.from || iso === r.to) cls.push('edge');
-    else if (r.from && r.to && iso > r.from && iso < r.to) cls.push('in');
-    if (iso === todayISO) cls.push('today');
-    cells.push(`<span class="${cls.join(' ')}" data-sfa-day="${iso}">${d}</span>`);
-  }
-
-  const head = `<div class="sfa-range-h">
-      <button type="button" class="sfa-range-nav" data-sfa-range-nav="-1">${icon('chev-l','i')}</button>
-      <b>${sfaRangeMonths()[month]} ${year}</b>
-      <button type="button" class="sfa-range-nav" data-sfa-range-nav="1">${icon('chev','i')}</button>
-    </div>`;
-  const week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(x => `<span class="sfa-wd">${x}</span>`).join('');
-  const hint = r.from ? (r.to ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
-  const foot = `<div class="sfa-range-f">
-      <span class="muted" style="font-size:11px">${esc(hint)}</span>
-      <button type="button" class="btn btn-sm" data-sfa-range-clear2>Clear</button>
-    </div>`;
-
-  return head + `<div class="sfa-range-grid">${week}${cells.join('')}</div>` + foot;
-}
-
-function sfaRangeBox() { return document.querySelector('#view .sfa-range'); }
-function sfaRangeScope(box) { return (box && box.dataset.sfaRange) || 'staff'; }
-
-function sfaRangePaint(scope) {
-  const body = document.querySelector('#view .sfa-range-body');
-  if (body) body.innerHTML = sfaRangeBody(scope);
-}
-
-function sfaRangeUpdate(scope) {
-  const box = sfaRangeBox();
-  if (!box) return;
-  const txt = sfaRangeText(scope);
-  const label = box.querySelector('.sfa-range-txt');
-  if (label) {
-    label.textContent = txt || 'Leave blank to show all dates';
-    label.classList.toggle('ph', !txt);
-  }
-  const clear = box.querySelector('.sfa-range-clear');
-  if (clear) clear.classList.toggle('hide', !txt);
-  if (box.classList.contains('open')) sfaRangePaint(scope);
-}
-
-function sfaRangeFilter(scope) {
-  try {
-    if (scope === 'admin') { if (typeof refreshLogList === 'function') refreshLogList(); }
-    else if (typeof refreshSpLogs === 'function') refreshSpLogs();
-  } catch (e) {}
-}
-
-function sfaRangePick(scope, iso) {
-  const r = sfaRangeGet(scope);
-  if (!r.from || r.to) sfaRangeSet(scope, iso, '');
-  else if (iso < r.from) sfaRangeSet(scope, iso, r.from);
-  else sfaRangeSet(scope, r.from, iso);
-  sfaRangeUpdate(scope);
-  sfaRangeFilter(scope);
-  const box = sfaRangeBox();
-  const now = sfaRangeGet(scope);
-  if (box && now.from && now.to) box.classList.remove('open');
-}
-
-document.addEventListener('click', function (ev) {
-  const t = ev.target;
-  if (!t || !t.closest) return;
-  const box = sfaRangeBox();
-  const scope = sfaRangeScope(box);
-
-  if (t.closest('[data-sfa-range-clear]') || t.closest('[data-sfa-range-clear2]')) {
-    sfaRangeSet(scope, '', '');
-    sfaRangeUpdate(scope);
-    sfaRangeFilter(scope);
-    return;
-  }
-  if (t.closest('[data-sfa-range-btn]')) {
-    if (!box) return;
-    const open = box.classList.toggle('open');
-    if (open) {
-      const now = new Date();
-      const from = sfaRangeGet(scope).from;
-      sfaRangeMonth = from ? new Date(Number(from.slice(0,4)), Number(from.slice(5,7)) - 1, 1)
-                           : new Date(now.getFullYear(), now.getMonth(), 1);
-      sfaRangePaint(scope);
-    }
-    return;
-  }
-  const nav = t.closest('[data-sfa-range-nav]');
-  if (nav && box) {
-    const delta = Number(nav.dataset.sfaRangeNav) || 0;
-    const base = sfaRangeMonth || new Date();
-    sfaRangeMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
-    sfaRangePaint(scope);
-    return;
-  }
-  const day = t.closest('[data-sfa-day]');
-  if (day && day.dataset.sfaDay) { sfaRangePick(scope, day.dataset.sfaDay); return; }
-
-  if (box && !t.closest('.sfa-range')) box.classList.remove('open');
-});
 
 /* ---------------- staff activity for Administration > Logs ----------------
  * One entry per add / edit / delete, kept in STAFF_ACTIVITY so it survives the
@@ -16092,11 +15935,9 @@ function flStatusHtml(){
 }
 function flDateHtml(){
   var label = FLV.target === 'pm' ? 'Planned Date Range' : 'Event Date Range';
+  var key = FLV.target === 'pm' ? 'fl-pm' : 'fl-cm';
   return '<div data-flf="date"><label class="gs-lab">' + label + ' :</label>'
-    + '<div style="display:flex;align-items:center;gap:7px">'
-    + '<input class="inp" data-fl-from type="date" value="' + esc(FL.from) + '">'
-    + '<span class="muted">-</span>'
-    + '<input class="inp" data-fl-to type="date" value="' + esc(FL.to) + '"></div></div>';
+    + rgpHtml(key, { ph:'Leave blank to show all dates' }) + '</div>';
 }
 function flModalHtml(){
   var body = flFields().map(function(k){
@@ -16245,6 +16086,7 @@ document.addEventListener('input', function(e){
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' && e.keyCode !== 27) return;
   if(!document.getElementById('flModal')) return;
+  if(typeof RGPV !== 'undefined' && RGPV.open) return;   /* the open calendar eats Escape */
   if(FLV.open){ FLV.open = ''; flRepaintAll(); return; }
   flClose();
 });
@@ -16321,6 +16163,301 @@ function alPillCount(tab){
   if(tab === 'inactive') return base.filter(function(r){ return r.st === 'INACTIVE'; }).length;
   return base.length;
 }
+/* ================= the range picker — one calendar field, reusable anywhere =========
+ *
+ * A native <input type="date"> cannot hold a range, so every "from - to" field in the app
+ * is drawn with this widget: a box that reads "02 Dec 2026 - 04 Dec 2026", a calendar
+ * popover that takes the start day and then the end day, and a small x that clears it.
+ * An empty box means "no range".
+ *
+ * It is deliberately generic — nothing in it knows about logs, filters or assets. To put a
+ * range field on any page:
+ *
+ *     rgpHtml('orders')                          a field, empty, with the default hint
+ *     rgpHtml('orders', {ph:'Any dates', title:'Order dates'})
+ *
+ *     rgpBind('orders', {                        (optional) keep the value where you like
+ *       get: function(){ return {from: ORDER.from, to: ORDER.to}; },
+ *       set: function(from, to){ ORDER.from = from; ORDER.to = to; }
+ *     });
+ *     rgpOnChange('orders', function(from, to){ refreshOrders(); });
+ *
+ * Without rgpBind the value lives in the picker's own store, so a field works with no state
+ * at all; rgpValue('orders') / rgpSet('orders', from, to) / rgpClear('orders') read and
+ * write it either way. Several fields may sit on one page — every lookup is scoped by the
+ * data-rgp key, not by "the first field on the screen" — and a field inside a dialog works
+ * too (the popover floats above the dialog at z-index 320).
+ *
+ * The change callback runs when the range becomes complete (both dates) or is cleared, not
+ * on the first click, so a page that re-renders itself does not eat the open calendar
+ * half-way through the pick.
+ *
+ * Round 49 moved the Staff Logs pages onto this same component (they were its only user),
+ * so there is one calendar implementation in the app.
+ */
+
+var RGPV = { month: {}, value: {}, bind: {}, cb: {}, open: '' };
+
+function rgpMonths(){ return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; }
+function rgpPad(n){ return (n < 10 ? '0' : '') + n; }
+function rgpISO(d){ return d.getFullYear() + '-' + rgpPad(d.getMonth() + 1) + '-' + rgpPad(d.getDate()); }
+function rgpFmt(iso){
+  if(!iso) return '';
+  var p = String(iso).split('-');
+  if(p.length !== 3) return String(iso);
+  var m = Number(p[1]) - 1;
+  return p[2] + ' ' + (rgpMonths()[m] || p[1]) + ' ' + p[0];
+}
+function rgpFmtRange(v){
+  v = v || {};
+  if(!v.from && !v.to) return '';
+  if(v.from && v.to) return rgpFmt(v.from) + ' - ' + rgpFmt(v.to);
+  if(v.from) return rgpFmt(v.from) + ' - …';
+  return '… - ' + rgpFmt(v.to);
+}
+
+function rgpBind(key, spec){ if(spec) RGPV.bind[key] = spec; return RGPV.bind[key]; }
+function rgpOnChange(key, fn){ RGPV.cb[key] = fn; }
+
+function rgpValue(key){
+  var b = RGPV.bind[key];
+  var v = (b && typeof b.get === 'function') ? (b.get() || {}) : (RGPV.value[key] || {});
+  return { from: v.from || '', to: v.to || '' };
+}
+function rgpStore(key, from, to){
+  var b = RGPV.bind[key];
+  if(b && typeof b.set === 'function') b.set(from, to);
+  else RGPV.value[key] = { from: from, to: to };
+}
+function rgpText(key){ return rgpFmtRange(rgpValue(key)); }
+
+/* every element carrying this key, wherever it lives (page, card, dialog) */
+function rgpBoxes(key){
+  return Array.prototype.slice.call(document.querySelectorAll('[data-rgp="' + key + '"]'));
+}
+function rgpBox(key){
+  var all = rgpBoxes(key);
+  for(var i = 0; i < all.length; i++){
+    if(all[i].classList.contains('open')) return all[i];
+  }
+  return all[0] || null;
+}
+
+function rgpHtml(key, opts){
+  opts = opts || {};
+  var txt = rgpText(key);
+  var ph = opts.ph || 'Leave blank to show all dates';
+  return '<div class="rgp' + (opts.cls ? ' ' + opts.cls : '') + '" data-rgp="' + esc(key) + '"'
+    + (opts.title ? ' title="' + esc(opts.title) + '"' : '') + '>'
+    + '<button type="button" class="inp rgp-btn" data-rgp-btn aria-haspopup="dialog" aria-expanded="false">'
+    + icon('cal', 'i')
+    + '<span class="rgp-txt' + (txt ? '' : ' ph') + '">' + esc(txt || ph) + '</span>'
+    + '<span class="rgp-x' + (txt ? '' : ' hide') + '" data-rgp-clear title="Clear dates">' + icon('x', 'i') + '</span>'
+    + '</button>'
+    + '<div class="rgp-pop" role="dialog" aria-label="Date range"><div class="rgp-body"></div></div>'
+    + '</div>';
+}
+
+/* the calendar itself */
+function rgpBody(key){
+  var v = rgpValue(key);
+  if(!RGPV.month[key]){
+    var base = v.from ? new Date(Number(v.from.slice(0, 4)), Number(v.from.slice(5, 7)) - 1, 1) : new Date();
+    RGPV.month[key] = new Date(base.getFullYear(), base.getMonth(), 1);
+  }
+  var mk = RGPV.month[key];
+  var year = mk.getFullYear(), month = mk.getMonth();
+  var lead = (new Date(year, month, 1).getDay() + 6) % 7;   /* Monday first */
+  var total = new Date(year, month + 1, 0).getDate();
+  var todayISO = rgpISO(new Date());
+
+  var cells = [];
+  for(var i = 0; i < lead; i++) cells.push('<span class="rgp-day empty"></span>');
+  for(var d = 1; d <= total; d++){
+    var iso = rgpISO(new Date(year, month, d));
+    var cls = ['rgp-day'];
+    if(iso === v.from || iso === v.to) cls.push('edge');
+    else if(v.from && v.to && iso > v.from && iso < v.to) cls.push('in');
+    if(iso === todayISO) cls.push('today');
+    cells.push('<span class="' + cls.join(' ') + '" data-rgp-day="' + iso + '">' + d + '</span>');
+  }
+
+  var head = '<div class="rgp-h">'
+    + '<button type="button" class="rgp-nav" data-rgp-nav="-1">' + icon('chev-l', 'i') + '</button>'
+    + '<b>' + rgpMonths()[month] + ' ' + year + '</b>'
+    + '<button type="button" class="rgp-nav" data-rgp-nav="1">' + icon('chev', 'i') + '</button>'
+    + '</div>';
+  var week = ['Mo','Tu','We','Th','Fr','Sa','Su'].map(function(x){
+    return '<span class="rgp-wd">' + x + '</span>';
+  }).join('');
+  var hint = v.from ? (v.to ? 'Range selected' : 'Now pick the end date') : 'Pick the start date';
+  var foot = '<div class="rgp-f">'
+    + '<span class="muted" style="font-size:11px">' + esc(hint) + '</span>'
+    + '<button type="button" class="btn btn-sm" data-rgp-clear>Clear</button>'
+    + '</div>';
+
+  return head + '<div class="rgp-grid">' + week + cells.join('') + '</div>' + foot;
+}
+
+function rgpPaint(key){
+  var box = rgpBox(key);
+  if(!box) return;
+  var body = box.querySelector('.rgp-body');
+  if(body) body.innerHTML = rgpBody(key);
+}
+
+/* the field itself: text, phantom placeholder, the x */
+function rgpRefresh(key){
+  rgpBoxes(key).forEach(function(box){
+    var txt = rgpText(key);
+    var label = box.querySelector('.rgp-txt');
+    if(label){
+      label.textContent = txt || label.dataset.rgpPh || 'Leave blank to show all dates';
+      label.classList.toggle('ph', !txt);
+    }
+    var clear = box.querySelector('.rgp-x');
+    if(clear) clear.classList.toggle('hide', !txt);
+    if(box.classList.contains('open')){
+      var body = box.querySelector('.rgp-body');
+      if(body) body.innerHTML = rgpBody(key);
+    }
+  });
+}
+
+function rgpSet(key, from, to, quiet){
+  rgpStore(key, from || '', to || '');
+  rgpRefresh(key);
+  if(quiet !== true) rgpFire(key);
+  return rgpValue(key);
+}
+function rgpClear(key){ return rgpSet(key, '', ''); }
+
+/* one callback per completed range (or a clear) — never half way through a pick */
+function rgpFire(key){
+  var v = rgpValue(key);
+  if(v.from && !v.to) return;
+  var fn = RGPV.cb[key];
+  if(typeof fn === 'function'){ try{ fn(v.from, v.to); }catch(e){} }
+}
+
+function rgpCloseAll(){
+  rgpBoxes('').forEach(function(){});
+  Array.prototype.slice.call(document.querySelectorAll('.rgp.open')).forEach(function(box){
+    box.classList.remove('open');
+    var btn = box.querySelector('[data-rgp-btn]');
+    if(btn) btn.setAttribute('aria-expanded', 'false');
+  });
+  RGPV.open = '';
+}
+
+function rgpToggle(key){
+  var box = rgpBoxes(key)[0];
+  if(!box) return;
+  var open = !box.classList.contains('open');
+  rgpCloseAll();
+  if(!open) return;
+  var v = rgpValue(key);
+  RGPV.month[key] = v.from
+    ? new Date(Number(v.from.slice(0, 4)), Number(v.from.slice(5, 7)) - 1, 1)
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  box.classList.add('open');
+  var btn = box.querySelector('[data-rgp-btn]');
+  if(btn) btn.setAttribute('aria-expanded', 'true');
+  RGPV.open = key;
+  rgpPaint(key);
+}
+
+function rgpPick(key, iso){
+  var v = rgpValue(key);
+  if(!v.from || v.to) rgpSet(key, iso, '', true);          /* new range starts here */
+  else if(iso < v.from) rgpSet(key, iso, v.from, true);
+  else rgpSet(key, v.from, iso, true);                     /* the end lands here */
+  var now = rgpValue(key);
+  if(now.from && now.to){
+    rgpCloseAll();
+    rgpFire(key);
+  }
+}
+
+/* one delegated listener for every field on every page */
+document.addEventListener('click', function(ev){
+  var t = ev.target;
+  if(!t || !t.closest) return;
+
+  var field = t.closest('[data-rgp]');
+  if(field){
+    var key = field.dataset.rgp;
+    if(t.closest('[data-rgp-clear]')){
+      ev.preventDefault(); rgpClear(key); return;
+    }
+    if(t.closest('[data-rgp-btn]')){
+      ev.preventDefault(); rgpToggle(key); return;
+    }
+    var nav = t.closest('[data-rgp-nav]');
+    if(nav){
+      ev.preventDefault();
+      var delta = Number(nav.dataset.rgpNav) || 0;
+      var base = RGPV.month[key] || new Date();
+      RGPV.month[key] = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+      rgpPaint(key);
+      return;
+    }
+    var day = t.closest('[data-rgp-day]');
+    if(day && day.dataset.rgpDay){ ev.preventDefault(); rgpPick(key, day.dataset.rgpDay); return; }
+    return;
+  }
+  /* a click anywhere outside closes the open calendar */
+  rgpCloseAll();
+}, false);
+
+document.addEventListener('keydown', function(ev){
+  if(ev.key !== 'Escape' && ev.keyCode !== 27) return;
+  if(!RGPV.open) return;
+  rgpCloseAll();
+  ev.stopPropagation();
+}, true);
+
+/* ---------------- where each field keeps its value ---------------- */
+/* the two log pages keep theirs in the variables 21z has always used, so their filters,
+   empty states and counts carry on reading the same values */
+rgpBind('log-staff', {
+  get: function(){ return { from: sfaLogFrom, to: sfaLogTo }; },
+  set: function(from, to){ sfaLogFrom = from; sfaLogTo = to; }
+});
+rgpOnChange('log-staff', function(){ try{ if(typeof refreshSpLogs === 'function') refreshSpLogs(); }catch(e){} });
+
+rgpBind('log-admin', {
+  get: function(){ return { from: sfaAlogFrom, to: sfaAlogTo }; },
+  set: function(from, to){ sfaAlogFrom = from; sfaAlogTo = to; }
+});
+rgpOnChange('log-admin', function(){ try{ if(typeof refreshLogList === 'function') refreshLogList(); }catch(e){} });
+
+/* the Filter dialog's Planned / Event Date Range rows */
+rgpBind('fl-pm', {
+  get: function(){ return { from: FL.from, to: FL.to }; },
+  set: function(from, to){ FL.from = from; FL.to = to; }
+});
+rgpBind('fl-cm', {
+  get: function(){ return { from: FL.from, to: FL.to }; },
+  set: function(from, to){ FL.from = from; FL.to = to; }
+});
+
+/* Assets > <asset> > Maintenance */
+rgpBind('maint', {
+  get: function(){ return { from: MAINT.start || MAINT.from, to: MAINT.end || MAINT.to }; },
+  set: function(from, to){ MAINT.start = from; MAINT.end = to; MAINT.from = from; MAINT.to = to; }
+});
+rgpOnChange('maint', function(from, to){
+  try{ renderKeepScroll(); }catch(e){}
+  try{ toast(from ? 'Showing ' + rgpFmt(from) + ' - ' + rgpFmt(to) : 'Date range cleared'); }catch(e){}
+});
+
+/* Preventive > Forecast > Generate, "Date Range" mode */
+rgpBind('fcg', {
+  get: function(){ return { from: FCG.start, to: FCG.end }; },
+  set: function(from, to){ FCG.start = from; FCG.end = to; }
+});
+rgpOnChange('fcg', function(){ try{ fcgSyncSubmit(); }catch(e){} });
 /* ============================================================
    Assets > List: Import / Export menu
 
