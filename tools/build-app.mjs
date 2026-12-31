@@ -231,6 +231,7 @@ js = js + patch('42z-filter-dialog.js.txt');
 js = js + patch('44a-al-chips.js.txt');
 js = js + patch('45c-al-pills.js.txt');
 js = js + patch('49a-range-picker.js.txt');
+js = js + patch('50a-list-dress.js.txt');
 
 /* ---- 42. Filter: one centred dialog (Filter -> Apply Filter) for the three lists ---- */
 replacePair('Filter dialog: Assets > List opens it', '42a-al-filter-open');
@@ -266,6 +267,10 @@ replacePair('Assets > List table band', '45b-al-table');
         same pagination, instead of a grey rounded band hanging under the register ---- */
 replacePair('Assets > List footer follows Preventive', '48a-al-foot');
 replacePair('Assets > List pagination follows Preventive', '48b-al-pager');
+/* ---- round 50: one list dress for the whole site (Preventive register = default) ---- */
+replaceOnce('List dress: dress the view after every render',
+  "  $('#view').innerHTML = fn ? fn() : dashboardOverview();\n",
+  "  $('#view').innerHTML = fn ? fn() : dashboardOverview();\n  try{ lstDress(); }catch(_e){}\n");
 
 /* ---- 49. one calendar range picker for the whole app ---- */
 replaceEverywhere('Range fields: the three report pages', patch('49b-report-range.old.txt'),

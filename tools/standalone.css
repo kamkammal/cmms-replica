@@ -297,3 +297,83 @@ html, body {
 .fcg-grid2 .rgp-btn { height: 38px; }
 #flModal [data-flf="date"] .rgp { max-width: 340px; }
 #flModal .rgp-pop { z-index: 320; }
+
+/* ============================================================================
+   THE REGISTER DRESS — Preventive > List is the site's default list from here on.
+
+   Everything a reader recognises in that list is set once, for every list:
+     · the emerald header band with white 9.5px capitals
+     · the 45px row rhythm and the hairline between rows
+     · the footer line "Showing 1 to 15 of 27 entries" over a plain hairline,
+       with Previous / 1 / 2 / Next in teal at the right
+
+   Lists that page themselves (Preventive, Corrective, Assets, Forecast, Settings,
+   Asset maintenance) keep their own pager; only its labels and metrics are pulled
+   to this one. Everything else is paged by 50a-list-dress.js, which draws the
+   same footer with the same markup, so there is one look and one behaviour.
+   ========================================================================== */
+
+#view table.tbl thead th {
+  background: #12a396;
+  color: #fff;
+  border-bottom-color: #0d8a7f;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 7px 7px;
+  white-space: nowrap;
+}
+#view table.tbl thead th .ar,
+#view table.tbl thead th .al-sort,
+#view table.tbl thead th .sorth { color: inherit; }
+#view table.tbl thead th .ar { color: rgba(255, 255, 255, .85); }
+#view table.tbl thead th.srt:hover { color: #fff; }
+#view table.tbl thead th input[type=checkbox] { accent-color: #0d8a7f; }
+
+/* the cells take the register's type scale and its 6px padding; a row that needs
+   more height (an avatar, two lines, a button) still gets it — nothing is clipped */
+#view table.tbl tbody td {
+  font-size: 10.8px;
+  line-height: 16.2px;
+  padding: 6px 7px;
+}
+#view table.tbl tbody td .btn,
+#view table.tbl tbody td .btn-sm { font-size: 11px; }
+
+/* the footer line — identical to .pm-foot, for the lists dressed by script */
+#view .lst-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px 14px;
+  background: transparent;
+  border-top: 1px solid var(--line-2);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* the two lists that draw their own footer keep it, but on the same line, in the
+   same type, with the same hairline the register uses */
+#view .fc-foot,
+#view .set-foot {
+  padding: 12px 16px 14px;
+  background: transparent;
+  border-top: 1px solid var(--line-2);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+#view .set-foot > span,
+#view .fc-foot-l { color: var(--ink-2); }
+
+/* one pager everywhere: 30px pills, teal page in the middle */
+#view .pg { gap: 4px; }
+#view .pg button { min-width: 30px; height: 30px; padding: 0 9px; font-size: 12px; font-weight: 650; border-radius: 7px; }
+#view .pm-pg .pg-nav { padding: 0 12px; font-size: 11.5px; }
+#view .pm-pg .pg-n.on { background: #12a396; border-color: #12a396; color: #fff; }
+
+/* Asset detail > Maintenance: the three panels draw their own footer — same line,
+   same type as the register's foot, so the panels close the way the list does */
+#view .maint-foot { padding: 12px 14px; font-size: 12px; color: var(--ink-2); }

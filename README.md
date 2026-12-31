@@ -475,6 +475,55 @@ squeezed into the space left under it:
 - Choosing an **Asset Section** fills **Asset Location** with that section's location (and, as
   before, fills the site). If Location already holds values the pick leaves it alone.
 
+## One list dress for the whole site
+
+From this build the **Preventive > List register is the site's default list**. Every list in
+the app — registers, reports, overviews, pending queues, the asset summary, the three
+maintenance panels and every Settings table — wears the same dress:
+
+* an emerald header band, white 9.5px capitals, sort arrows in white;
+* the register's row rhythm (6px / 7px cell padding, one hairline between rows);
+* a footer on a plain hairline, `Showing 1 to 15 of 27 entries`, with
+  **Previous · 1 · 2 · Next** and the current page in teal.
+
+Rows that need more height keep it: an avatar, a two-line cell or an action button makes its
+row taller instead of being squashed, so the Overview lists stay readable while the band,
+the type and the footer match the register exactly.
+
+| Where | Lists |
+| --- | --- |
+| Registers | Preventive, Corrective, Assets (they were the reference) |
+| Forecast / Schedule | the Schedule list |
+| Reports | PPM, Corrective, SCM / Project, WIR, WCR, Asset report |
+| Overviews | Preventive, Corrective, Assets, SCM / Project, WIR, WCR, Admin access, Dashboard > Work orders, Dashboard > Documents |
+| Assets | Asset summary, and the Preventive / Corrective / SCM panels under Asset > Maintenance |
+| Pending | SCM / Project, WIR, WCR |
+| Settings | Assets Setting (Group, Location & Section, Schedule Type, Asset Type), MCUBE Setting, Work orders |
+| Administration | Staff Records |
+
+**Lists without a pager of their own now really page** — 15 rows a page, counted from the
+rows on screen, so a report of 27 work orders shows the first 15 and offers page 2 instead of
+one endless strip. The lists that already paged themselves (Forecast, Settings, Asset
+maintenance, Staff Records) keep their own pager and their own counts — only its labels and
+metrics are pulled onto the register's line (an icon-only `‹ 1 ›` becomes `Previous 1 Next`),
+and a footer written by hand is restyled rather than duplicated.
+
+Nothing is wired page by page. `50a-list-dress.js` dresses whatever the current view
+produced, and re-dresses it whenever the page re-renders part of itself (a filter, a tab, a
+search box), so a **new `<table class="tbl">` inside a `.card` is dressed the moment it is
+rendered** — no extra code. A list that must keep its own look only needs the class
+`lst-skip`.
+
+```js
+lstDress()          // dress the current view now (it also runs by itself)
+lstPageSize(15)     // the site default page size
+lstKeyOf(table)     // the page-state key a list uses
+LSTV.page[key]      // which page a list is on
+```
+
+Screenshots: `docs-list-report.png`, `docs-list-overview.png`, `docs-list-paged.png`
+(page 2 of the Dashboard work-order list) and `docs-list-settings.png`.
+
 ## Date ranges — one calendar field, used everywhere
 
 Every from/to field in the app is the **same component** (`49a-range-picker.js.txt`, mounted

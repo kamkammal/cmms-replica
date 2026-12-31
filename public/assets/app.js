@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 135
+   Patches applied: 136
    · cloud layer
    · server auth
    · sign-in note
@@ -99,6 +99,7 @@
    · Assets > List table band
    · Assets > List footer follows Preventive
    · Assets > List pagination follows Preventive
+   · List dress: dress the view after every render
    · Range fields: the three report pages (×3)
    · Range fields: Assets > <asset> > Maintenance
    · Range fields: Preventive > Forecast > Generate
@@ -12252,6 +12253,7 @@ function render(){
     renderSidebar(); return;
   }
   $('#view').innerHTML = fn ? fn() : dashboardOverview();
+  try{ lstDress(); }catch(_e){}
   renderSidebar();
   initSigPads();
   if(document.getElementById('anMiss')) refreshAnGate();
@@ -16458,6 +16460,250 @@ rgpBind('fcg', {
   set: function(from, to){ FCG.start = from; FCG.end = to; }
 });
 rgpOnChange('fcg', function(){ try{ fcgSyncSubmit(); }catch(e){} });
+/* ============================================================================
+   One list dress for the whole site.
+
+   The Preventive register (Preventive > List) is the reference look: an emerald
+   header band, tight rows, and a footer that reads
+       Showing 1 to 15 of 27 entries            [Previous] [1] [2] [Next]
+   with the numbers in teal.
+
+   Every other list in the app is a plain <table class="tbl"> inside a .card, and
+   most of them had no footer at all, or an icon-only pager of their own. Rather
+   than restyle twenty render functions one by one, this module dresses whatever
+   list the current page produced:
+
+     1. pagers the page already owns (Forecast, Settings, Asset maintenance) are
+        left to the page, only their button labels and classes are normalised so
+        they take the register's metrics;
+     2. a table with no pager of its own is paginated here — 15 rows a page, the
+        same footer line and the same Previous / 1 / 2 / Next control.
+
+   It runs after every render (and after any part of the view re-renders), is
+   idempotent — a second pass over an already dressed list writes nothing — and
+   leaves a table alone when it is marked .lst-skip or already carries .pm-foot /
+   .al-foot (Preventive, Corrective and Assets page themselves).
+
+   Reuse it on any future page for free: a new <table class="tbl"> inside a .card
+   is dressed as soon as it is rendered. To opt out, add class "lst-skip".
+
+     lstDress()            dress the current view now (runs by itself)
+     lstPageSize(15)       the site default page size
+     lstKeyOf(table)       the page-state key a given table uses
+     LSTV.page[key]        which page a list is on
+   ========================================================================== */
+
+const LSTV = { size: 15, page: {}, busy: 0, obs: null, t: 0 };
+
+/* a stable key per list: the route, the card's own title and the column headers.
+   Re-rendering the page keeps the same key, so the reader stays on the page they
+   were on; changing the route gives a fresh key, so a new page starts on 1. */
+function lstKeyOf(t){
+  const card = t.closest('.card');
+  const title = card && card.querySelector('.card-h h3') ? card.querySelector('.card-h h3').textContent : '';
+  const ths = [].map.call(t.querySelectorAll('thead th'), function(n){ return n.textContent.trim(); }).join(',');
+  const s = (location.hash || '') + '|' + title + '|' + ths;
+  let h = 5381;
+  for(let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return 'l' + h.toString(36);
+}
+
+/* the data rows of a table — the "No data available in table" row is not one */
+function lstRows(t){
+  const body = t.tBodies[0];
+  if(!body) return [];
+  return [].filter.call(body.rows, function(r){
+    return !(r.cells.length === 1 && r.cells[0].colSpan > 1);
+  });
+}
+
+/* which element owns this table: the .tbl-wrap it sits in, else its parent */
+function lstWrap(t){ return t.closest('.tbl-wrap') || t.parentElement; }
+
+/* does the page already page this table itself?  (Forecast, Settings, Staff
+   records and Asset maintenance each render their own footer and their own pager.)
+   Returns that footer, or null when the list has none and must be paged here. */
+function lstOwnPager(t){
+  const wrap = lstWrap(t);
+  if(!wrap || !wrap.parentElement) return null;
+  /* the box that owns the table: walk out to the card (or to the view itself), so a
+     footer written next to the card is still found, and a row of sibling panels is
+     not mistaken for the owner */
+  let panel = wrap.parentElement;
+  while(panel && panel.id !== 'view' && !panel.classList.contains('card')) panel = panel.parentElement;
+  if(!panel) panel = wrap.parentElement;
+  if(panel.querySelectorAll('table').length > 1) return null;   /* two lists share a box: neither owns it */
+
+  /* anything this module dropped here on an earlier pass is not the page's */
+  const notMine = function(n){ return n && !n.closest('.lst-foot'); };
+
+  /* .lst-foot is our own footer — never mistake it for the page's */
+  const known = panel.querySelector('.pm-foot:not(.lst-foot), .al-foot, .fc-foot, .set-foot');
+  if(known) return known;
+  const pg = [].filter.call(panel.querySelectorAll('.pg'), notMine)[0];
+  if(pg) return pg;
+  /* a footer the page wrote by hand: a block under the table that carries buttons */
+  let sib = wrap.nextElementSibling;
+  while(sib){
+    if(sib.classList && sib.classList.contains('lst-foot')) break;
+    if(sib.tagName === 'DIV' && sib.querySelector('button')) return sib;
+    sib = sib.nextElementSibling;
+  }
+  return null;
+}
+
+/* a footer the page draws itself takes the register's line and the register's
+   pager — one look, whatever markup the page happened to use */
+function lstDressOwnFoot(f){
+  if(!f || f.dataset.lstFootDone === '1') return;
+  f.dataset.lstFootDone = '1';
+  const known = f.classList.contains('pm-foot') || f.classList.contains('al-foot') ||
+                f.classList.contains('fc-foot') || f.classList.contains('set-foot');
+  if(!known){
+    /* a hand-written footer carries its own colours and padding inline: drop them
+       so the site rule reaches it */
+    f.classList.add('lst-foot');
+    f.removeAttribute('style');
+  }
+  [].forEach.call(f.querySelectorAll('.pg'), lstFixPager);
+  if(f.querySelector('.pg')) return;
+  /* the pager sits in a bare <div> of .btn pills: give it the register's classes */
+  [].forEach.call(f.querySelectorAll('div'), function(row){
+    if(!row.querySelector('button') || row.querySelector('div')) return;
+    const btns = [].filter.call(row.querySelectorAll('button'), function(){ return true; });
+    if(!btns.length) return;
+    row.classList.add('pg');
+    row.classList.add('pm-pg');
+    row.removeAttribute('style');
+    btns.forEach(function(b){
+      const label = (b.textContent || '').trim();
+      const active = b.classList.contains('btn-primary') || b.classList.contains('on');
+      b.classList.remove('btn', 'btn-sm', 'btn-primary', 'btn-ghost');
+      b.removeAttribute('style');
+      b.classList.add(/^\d+$/.test(label) ? 'pg-n' : 'pg-nav');
+      if(active) b.classList.add('on');
+      if(label === '‹') b.textContent = 'Previous';
+      else if(label === '›') b.textContent = 'Next';
+    });
+  });
+}
+
+/* the register's pager: Previous / 1 2 … n / Next, numbers in teal */
+function lstPager(key, page, pages){
+  const out = [];
+  const num = function(n){
+    return '<button class="pg-n' + (n === page ? ' on' : '') + '" data-act="lst-page" data-k="' + key +
+      '" data-p="' + n + '">' + n + '</button>';
+  };
+  out.push('<button class="pg-nav" data-act="lst-page" data-k="' + key + '" data-p="' + (page - 1) + '"' +
+    (page <= 1 ? ' disabled' : '') + '>Previous</button>');
+  if(pages <= 7){ for(let i = 1; i <= pages; i++) out.push(num(i)); }
+  else { [1,2,3,4,5].forEach(function(i){ out.push(num(i)); }); out.push('<span class="pg-gap">…</span>'); out.push(num(pages)); }
+  out.push('<button class="pg-nav" data-act="lst-page" data-k="' + key + '" data-p="' + (page + 1) + '"' +
+    (page >= pages ? ' disabled' : '') + '>Next</button>');
+  return out.join('');
+}
+
+/* an icon-only pager (‹ 1 ›) becomes the register's pager (Previous 1 Next) */
+function lstFixPager(pg){
+  if(!pg || pg.dataset.lstFix === '1') return;
+  pg.dataset.lstFix = '1';
+  if(!pg.classList.contains('pm-pg')) pg.classList.add('pm-pg');
+  [].forEach.call(pg.querySelectorAll('button'), function(b){
+    const label = (b.textContent || '').trim();
+    if(label === '‹' || label === '<'){ b.textContent = 'Previous'; b.classList.add('pg-nav'); }
+    else if(label === '›' || label === '>'){ b.textContent = 'Next'; b.classList.add('pg-nav'); }
+    else if(/^\d+$/.test(label)){ b.classList.add('pg-n'); }
+    else if(label === '…'){ b.classList.add('pg-gap'); }
+  });
+}
+
+/* the footer line + pager under a table that has none of its own */
+function lstDressTable(t){
+  if(t.classList.contains('lst-skip')) return;
+
+  const rows = lstRows(t);
+  const total = rows.length;
+  const key = lstKeyOf(t);
+  const pages = Math.max(1, Math.ceil(total / LSTV.size));
+  let page = LSTV.page[key] || 1;
+  if(page > pages) page = pages;
+  if(page < 1) page = 1;
+  LSTV.page[key] = page;
+
+  const from = (page - 1) * LSTV.size;
+  const to = Math.min(from + LSTV.size, total);
+  for(let i = 0; i < rows.length; i++){
+    const want = (i >= from && i < to) ? '' : 'none';
+    if(rows[i].style.display !== want) rows[i].style.display = want;
+  }
+
+  const wrap = lstWrap(t);
+  const host = wrap.parentElement || wrap;
+  let foot = wrap.nextElementSibling;
+  if(!foot || !foot.classList.contains('lst-foot')){
+    foot = document.createElement('div');
+    foot.className = 'pm-foot lst-foot';
+    host.insertBefore(foot, wrap.nextSibling);
+  }
+
+  const line = 'Showing ' + (total ? from + 1 : 0) + ' to ' + to + ' of ' +
+    total.toLocaleString('en-US') + ' entries';
+  const html = '<div><div>' + line + '</div></div><div class="pg pm-pg">' +
+    lstPager(key, page, pages) + '</div>';
+  if(foot.dataset.sig !== html){
+    foot.innerHTML = html;
+    foot.dataset.sig = html;
+  }
+}
+
+/* the whole pass: normalise the pagers the pages own, then page the rest */
+function lstDress(){
+  if(LSTV.busy) return;
+  const view = document.getElementById('view');
+  if(!view) return;
+  LSTV.busy = 1;
+  if(LSTV.obs) LSTV.obs.disconnect();
+  try{
+    [].forEach.call(view.querySelectorAll('.pg'), lstFixPager);
+    [].forEach.call(view.querySelectorAll('table.tbl'), function(t){
+      const own = lstOwnPager(t);
+      if(own) lstDressOwnFoot(own);
+      else lstDressTable(t);
+    });
+  }finally{
+    if(LSTV.obs) LSTV.obs.observe(view, { childList: true, subtree: true });
+    LSTV.busy = 0;
+  }
+}
+
+function lstPageSize(n){
+  LSTV.size = Math.max(1, parseInt(n, 10) || 15);
+  lstDress();
+}
+
+/* the pager is ours — click it before the app's own action router sees it */
+document.addEventListener('click', function(e){
+  const b = e.target.closest ? e.target.closest('[data-act="lst-page"]') : null;
+  if(!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  LSTV.page[b.dataset.k] = parseInt(b.dataset.p, 10) || 1;
+  lstDress();
+}, true);
+
+/* a page that re-renders part of itself (a filter, a tab, a search box) gets its
+   list dressed again; the pass above is idempotent, so this settles after one go */
+(function lstWatch(){
+  const view = document.getElementById('view');
+  if(!view) return;
+  if(!LSTV.obs) LSTV.obs = new MutationObserver(function(){
+    if(LSTV.busy) return;
+    clearTimeout(LSTV.t);
+    LSTV.t = setTimeout(lstDress, 0);
+  });
+  LSTV.obs.observe(view, { childList: true, subtree: true });
+})();
 /* ============================================================
    Assets > List: Import / Export menu
 
