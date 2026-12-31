@@ -1,0 +1,6 @@
+    case 'al-apply': { alApplyFilter(); break; }
+    case 'al-addsched': {
+      if(!ALV.sel.size){ toast('Select at least one asset first'); break; }
+      location.hash = '#/assets/unscheduled/add';
+      break;
+    }

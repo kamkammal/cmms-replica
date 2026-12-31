@@ -1,0 +1,31 @@
+/* the one generator: it raises the PM a written schedule is owed and says why not when
+   it cannot — the asset schedule page and the bulk save both come through here */
+function schGenPmMake(no, type){
+  if(fcAssetStatus(no) !== 'Active') return {ok:false, why:'asset In-Active'};
+  const it = (SCH_DATA[no] || []).find(x=>x.k===type);
+  /* a backdated asset is caught up on what it already missed, so the PM is planned on
+     the last maintenance date rather than the next one */
+  const plan = (it && (it.last || it.next)) || '';
+  if(!it || !plan) return {ok:false, why:'no maintenance date'};
+  fcSyncAsset(no);
+  const row = FC_ROWS.find(x=>x.asset===no && x.type===type);
+  if(!row) return {ok:false, why:'nothing to generate'};
+  const r = Object.assign({}, row, {nextISO: plan});
+  if(fcPmExists(r)) return {ok:false, why:'already in the list', pm:(fcPmAt(no, type, plan)||{})};
+  const pm = fcPmFromRow(r);
+  PM_ROWS.unshift(pm); pmOrderInsert(pm.no);
+  try{ storeSoon(); }catch(err){}
+  return {ok:true, pm:pm, plan:plan};
+}
+function schGenPm(no, type){
+  const res = schGenPmMake(no, type);
+  renderKeepScroll();
+  if(!res.ok){
+    toast(res.why === 'asset In-Active' ? 'This asset is In-Active — its schedule does not generate PMs'
+      : res.why === 'no maintenance date' ? 'Set the last maintenance date first'
+      : res.why === 'already in the list' ? 'A PM for this cycle is already in the list'
+      : 'Nothing to generate for ' + type);
+    return;
+  }
+  toast('PM ' + res.pm.no + ' generated for ' + type + ' · planned ' + schDmy(res.plan));
+}

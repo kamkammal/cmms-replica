@@ -1,0 +1,33 @@
+function alBulkTarget(){
+  if(AL_UNSCHED) return '';               /* the Unscheduled page has no bulk status */
+  const view = ALV.tab;
+  if(!view || view === 'all') return '';
+  return view === 'inactive' ? 'Active' : 'In-Active';      /* flip towards the other list */
+}
+/* the bulk status button lives in the toolbar row, beside Filter — not in a bar under
+   the register, where nothing else was */
+function alBulkHtml(){
+  const to = alBulkTarget();
+  if(!to) return '';
+  const n = ALV.sel.size;
+  const on = to === 'Active';
+  return `<button class="btn btn-sm ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"
+      title="${n ? 'Set the selected asset(s) to ' + to : 'Select one or more assets to change their status'}">
+      ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>`;
+}
+/* No Schedule counts the Active assets with no schedule, and opens the page that lists
+   them. It is a toolbar button, so it is drawn like Filter and the other small buttons. */
+function alNoSchedHtml(){
+  if(AL_UNSCHED || ALV.tab !== 'active') return '';
+  const n = alUnschedCount();
+  return `<a class="btn btn-sm al-bulk-nosched" href="#/assets/unscheduled"
+      title="${n} active asset(s) have no schedule">${icon('cal','i')}No Schedule <b>${n}</b></a>`;
+}
+/* the same row on the Unscheduled page: Add Schedules sits beside Filter */
+function alAddSchedHtml(){
+  if(!AL_UNSCHED) return '';
+  const n = ALV.sel.size;
+  return `<button class="btn btn-sm btn-primary" data-act="al-addsched"
+      title="${n ? 'Add schedules to the ' + n + ' selected asset(s)' : 'Select one or more assets first'}">
+      ${icon('plus','i')}Add Schedules</button>`;
+}

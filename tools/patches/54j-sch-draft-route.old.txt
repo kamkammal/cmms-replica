@@ -1,0 +1,1 @@
+  if(!(r.mod==='asset' && r.param==='schedule' && r.param2==='edit')) schLeave();

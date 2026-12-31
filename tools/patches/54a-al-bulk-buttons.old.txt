@@ -1,0 +1,21 @@
+function alBulkTarget(){
+  if(AL_UNSCHED) return 'In-Active';      /* the Unscheduled page deactivates with the same button */
+  const view = ALV.tab;
+  if(!view || view === 'all') return '';
+  return view === 'inactive' ? 'Active' : 'In-Active';      /* flip towards the other list */
+}
+function alBulkHtml(){
+  const to = alBulkTarget();
+  if(!to) return '';
+  const n = ALV.sel.size;
+  const on = to === 'Active';
+  const unsched = (!AL_UNSCHED && ALV.tab === 'active')
+    ? `<a class="btn al-bulk-nosched" href="#/assets/unscheduled">${icon('cal','i')}No Schedule
+         <b>${alUnschedCount()}</b></a>` : '';
+  return `<div class="al-bulk">
+    <button class="btn ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"${n?'':' disabled'}>
+      ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>
+    ${unsched}
+    <span class="al-bulk-t">${n ? n + ' asset(s) selected' : 'Select one or more assets to change their status'}</span>
+  </div>`;
+}

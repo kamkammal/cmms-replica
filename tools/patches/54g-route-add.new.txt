@@ -1,0 +1,2 @@
+  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeSeg(r.param));
+  if(r.mod==='assets' && r.sec==='unscheduled' && r.param==='add') return ()=>unscheduledAddPage();

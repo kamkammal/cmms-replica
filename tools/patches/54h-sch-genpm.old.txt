@@ -1,0 +1,21 @@
+function schGenPm(no, type){
+  if(fcAssetStatus(no) !== 'Active'){
+    toast('This asset is In-Active — its schedule does not generate PMs');
+    return;
+  }
+  const it = (SCH_DATA[no] || []).find(x=>x.k===type);
+  /* a backdated asset is caught up on what it already missed, so the PM is planned on
+     the last maintenance date rather than the next one */
+  const plan = (it && (it.last || it.next)) || '';
+  if(!it || !plan){ toast('Set the last maintenance date first'); return; }
+  fcSyncAsset(no);
+  const row = FC_ROWS.find(x=>x.asset===no && x.type===type);
+  if(!row){ toast('Nothing to generate for ' + type); return; }
+  const r = Object.assign({}, row, {nextISO: plan});
+  if(fcPmExists(r)){ toast('A PM for this cycle is already in the list'); renderKeepScroll(); return; }
+  const pm = fcPmFromRow(r);
+  PM_ROWS.unshift(pm); pmOrderInsert(pm.no);
+  try{ storeSoon(); }catch(err){}
+  renderKeepScroll();
+  toast('PM ' + pm.no + ' generated for ' + type + ' · planned ' + schDmy(plan));
+}

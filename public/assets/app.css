@@ -2725,3 +2725,19 @@ html, body {
   padding: 1px 7px; font-size: 10.5px; font-weight: 750;
 }
 .al-bulk .btn.al-bulk-nosched:hover:not(:disabled) b { background: #cfe0f4; }
+
+/* ---- Assets > List / Unscheduled: the toolbar row holds the status buttons ----
+   No Schedule keeps the count as a chip, the way the pill counts read; the row itself
+   wraps instead of pushing the Filter button out of the card. */
+.al-right { flex-wrap: wrap; }
+.btn.al-bulk-nosched b {
+  background: #dbe8f6; color: #2c4463; border-radius: 20px;
+  padding: 1px 7px; font-size: 10.5px; font-weight: 750;
+}
+.btn.al-bulk-nosched:hover b { background: #cfe0f4; }
+.al-right .btn.al-bulk-on, .al-right .btn.al-bulk-off { font-weight: 750; }
+/* two buttons on the bulk save bar of Assets > Unscheduled > Add Schedules */
+.as-savebar { gap: 10px; }
+.as-savebar .btn.schu-gen { background: #12a396; border-color: #0e8d82; color: #fff; }
+.as-savebar .btn.schu-gen:hover:not(:disabled) { background: #0e8d82; }
+.as-savebar .btn.schu-gen:disabled { opacity: .55; cursor: not-allowed; }

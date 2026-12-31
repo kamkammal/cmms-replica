@@ -1,0 +1,8 @@
+  const bar = document.querySelector('.al-bulk');
+  if(bar){
+    const n = ALV.sel.size;
+    const b = bar.querySelector('[data-act="al-bulk"]');
+    if(b) b.disabled = !n;
+    const t = bar.querySelector('.al-bulk-t');
+    if(t) t.textContent = n ? n + ' asset(s) selected' : 'Select one or more assets to change their status';
+  }

@@ -1,0 +1,10 @@
+  const n = ALV.sel.size;
+  const bulkBtn = document.querySelector('[data-act="al-bulk"]');
+  if(bulkBtn){
+    bulkBtn.title = n ? 'Set the selected asset(s) to ' + bulkBtn.dataset.st
+                      : 'Select one or more assets to change their status';
+  }
+  const addBtn = document.querySelector('[data-act="al-addsched"]');
+  if(addBtn){
+    addBtn.title = n ? 'Add schedules to the ' + n + ' selected asset(s)' : 'Select one or more assets first';
+  }

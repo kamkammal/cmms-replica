@@ -507,6 +507,21 @@ replacePair('Unscheduled: the route', '53ak-views-unsched');
 replacePair('Unscheduled: no Status chip', '53al-al-chips-status');
 js = js + patch('53zz-unscheduled.js.txt');
 
+/* ---- 54. Assets > List: the Filter button ends the toolbar row, and No Schedule and the
+        bulk status button join it; Assets > Unscheduled: no bulk button, no one-time type
+        in the rule, and Add Schedules -> Home > Assets > Unscheduled > Add Schedules ---- */
+replacePair('Assets toolbar: the bulk status button moves into the row', '54a-al-bulk-buttons');
+replacePair('Assets toolbar: no bulk bar under the register', '54b-al-table-bar');
+replacePair('Assets toolbar: No Schedule, the bulk button, Add Schedules, then Filter', '54c-al-right');
+replacePair('Assets toolbar: the buttons follow the selection', '54d-al-sync');
+replacePair('Unscheduled: Add Schedules opens its page', '54e-al-addsched');
+replacePair('Unscheduled: a one-time type is not a schedule', '54f-alHasSched');
+replacePair('Unscheduled: the Add Schedules route', '54g-route-add');
+replacePair('Schedule: one PM generator for the page and the bulk save', '54h-sch-genpm');
+replacePair('Schedule: the dispatcher knows the bulk save buttons', '54i-dispatch');
+replacePair('Schedule: the bulk page keeps its draft across a re-render', '54j-sch-draft-route');
+js = js + patch('54zz-unscheduled-add.js.txt');
+
 /* The app is a classic <script>, i.e. sloppy mode. (It has to be: the bundle
    declares `function refreshWo()` twice, which strict/ESM parsing rejects but a
    classic script accepts — the second definition simply wins, as in the plugin.)

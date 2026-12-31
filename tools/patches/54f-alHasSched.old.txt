@@ -1,0 +1,4 @@
+function alHasSched(no){
+  if(typeof schCount === 'function' && schCount(no) > 0) return true;
+  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : []).some(s=>s.asset === no);
+}

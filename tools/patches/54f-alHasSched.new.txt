@@ -1,0 +1,9 @@
+function alHasSched(no){
+  /* a one-time type is not a schedule — it generates one work order and stops, so an
+     asset whose only job is one time still counts as having no schedule */
+  const live = (typeof SCH_DATA !== 'undefined' ? (SCH_DATA[no] || []) : [])
+    .filter(x=>!schIsOnce(x.k));
+  if(live.length) return true;
+  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : [])
+    .some(s=>s.asset === no && !schIsOnce(s.freq));
+}

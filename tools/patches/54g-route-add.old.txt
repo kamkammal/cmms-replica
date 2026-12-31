@@ -1,0 +1,1 @@
+  if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeSeg(r.param));

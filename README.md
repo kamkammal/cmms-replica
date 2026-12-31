@@ -34,7 +34,7 @@ narrow and deliberate:
 | `&mcube_reset=1` clears this browser | `DELETE /api/state` (admin only) clears the shared workspace |
 | `mcubeStore.export()/load()` in the console | still there, and now pushes to / pulls from the server |
 
-The app itself is untouched apart from the seams listed above — **174 surgical patches**,
+The app itself is untouched apart from the seams listed above — **184 surgical patches**,
 all in `tools/patches/`, applied by `tools/build-app.mjs`, which fails loudly if a future
 plugin release moves one of those seams.
 
@@ -78,15 +78,15 @@ never change); nothing at runtime reads them, and `node tools/build-app.mjs` sti
 Build both zips with:
 
 ```powershell
-node tools/ship.mjs 53 --full                                   # update-53.zip + full.zip
-node tools/ship.mjs 53 --patch-rounds 53                        # a delivery of this round only
+node tools/ship.mjs 54 --full                                   # update-54.zip + full.zip
+node tools/ship.mjs 54 --patch-rounds 54                        # a delivery of this round only
 ```
 
 **One delivery, one number.** Every zip that goes out carries a round number of its own, even
 when it only repairs what the round before it did — a rebuild never reuses a name you may
 already have in Downloads (which is how a browser ends up saving `…-50 (2).zip` and nobody can
 tell which build is which). The build tag in `src/index.js` moves with it
-(`/assets/app.css?v=unsched-1`, `/api/health` → `"build":"unsched-1"`), so the payload
+(`/assets/app.css?v=unsched-add-1`, `/api/health` → `"build":"unsched-add-1"`), so the payload
 can always be identified without trusting the file name.
 
 `mcube-cmms-full.zip` is the whole project — every patch since round 1, `dev/`, `tools/`,
@@ -603,23 +603,84 @@ more (`NPM_SCHED` was removed). Picking a type that is marked one time only prin
 under the field: *this type is one time only — it generates a single work order and no
 repeating schedule*.
 
-## Assets → List: No Schedule and the Unscheduled page (update 53)
+## Assets → List: No Schedule and the Unscheduled page (update 53, reworked in 54)
 
-On the **Active** tab of Assets → List a second button sits beside **Bulk Inactive**:
+**No Schedule ⟨count⟩** is a button in the toolbar row of Assets → List:
 
-* **No Schedule ⟨count⟩** — the number of Active assets, with the List menu, the Filter
-  dialog and the Search box applied, that carry no maintenance schedule (neither on the
-  asset's own Schedule tab nor on the Forecast / Schedule list).
+* It counts the Active assets, with the List menu, the Filter dialog and the Search box
+  applied, that carry no maintenance schedule (neither on the asset's own Schedule tab nor
+  on the Forecast / Schedule list). A one-time type does not count as a schedule — it has
+  already retired, or it raises one work order and is done.
 * Pressing it opens **Home › Assets › Unscheduled**: the same card, the same toolbar, the
   same table and the same footer and pagination as the Assets list, on the rows that have
   no schedule. The All / Active / Inactive pills, **Generate QR Code** and the Import /
   Export menu are not drawn there — they would mean nothing on a list that is already one
-  filter deep. The Filter button, the List menu, the search row and **Bulk Inactive** are
-  kept, because they are how you work the list.
+  filter deep. The Filter button, the List menu and the search row are kept, and
+  **Add Schedules** (below) sits beside Filter.
 
 The count and the list are one implementation: `alFilterRows()` holds the filters,
 `alUnschedBase()` holds the "active with no schedule" rule, and the page reuses
 `alPageBody()` / `alTableHtml()` rather than repeating them.
+
+## Assets → List: one toolbar row (update 54)
+
+Everything you do to the register, and everything the register tells you about it, is now
+in the single row under the pills. Nothing hides under the table any more.
+
+```
+All 15   Active 14   Inactive 1    |  List ›   …   No Schedule 4   Bulk Inactive   Generate QR Code   Import / Export ›   Filter
+```
+
+| Button | All | Active | Inactive | Unscheduled |
+| --- | --- | --- | --- | --- |
+| **No Schedule ⟨n⟩** | – | yes | – | – |
+| **Bulk Inactive** / **Bulk Active** | – | Bulk Inactive | Bulk Active | – |
+| **Generate QR Code** | yes | yes | yes | – |
+| **Import / Export ›** | yes | yes | yes | – |
+| **Filter** (always last) | yes | yes | yes | yes |
+
+* The old bar that appeared under the register on the Active tab is gone, and with it the
+  `Select one or more assets to change their status` hint. The buttons are always there,
+  always the same width, and their `title` says what they will do — or why they are waiting
+  for a tick.
+* **Filter** is the last thing in the row on every tab, and it keeps its amber dot when a
+  filter is applied.
+* On the Inactive tab the bulk button flips the other way — **Bulk Active** — and it acts
+  on exactly the rows that are ticked.
+
+`alNoSchedHtml()`, `alAddSchedHtml()` and `alBulkHtml()` build the three buttons;
+`alBulkTarget()` decides which way the bulk button points, and `alSyncBulk()` refreshes the
+count, the label and the title as you tick rows.
+
+Screenshot: `docs-assets-toolbar.png` (the row), `docs-assets-unscheduled.png` (the
+Unscheduled list with Add Schedules), `docs-assets-unscheduled-add.png` (its toolbar).
+
+## Add Schedules: schedule several assets at once (update 54)
+
+Tick one or more rows on **Home › Assets › Unscheduled** and press **Add Schedules**. The
+page that opens is `#/assets/unscheduled/add`:
+
+* **Home › Assets › Unscheduled › Add Schedules.** No desk bar, no All / Active / Inactive
+  pills and no exit button — the way out is **Cancel**, or the breadcrumb.
+* **Assets Selected** — a card that lists the assets you brought with you as chips
+  (`KLCC-LIFT-002 — Lift Car B`) and says `2 asset(s) selected`. It is a list to read, not
+  a form; the assets were chosen on the previous page.
+* **Add schedule type** — the same picker the asset's Edit page uses, over the same settings
+  list. Every type you add opens the panel you already know: status chip, Remove, Last
+  maintenance, Next maintenance (filled from the type's duration), time, Planned Hours,
+  Assign to, Checklist template, Checklist tasks.
+* **Save Schedules** writes every panel you configured onto **every** asset you selected,
+  merges them with the schedules those assets already had, then returns you to the
+  Unscheduled list — where those assets are no longer. The toast counts what happened:
+  `4 asset(s) scheduled · Monthly`.
+* **Save & Generate PM** does the same and then raises a preventive work order per asset
+  from the schedule you just wrote, and says so:
+  `2 asset(s) scheduled · 2 PM(s) generated — Weekly`.
+
+The page does not own the schedule editor: it mounts the same `sch` panels the Edit page
+does, and `schuCommit(gen)` is the only new code that touches the data
+(`schMergeAsset(no, items)` per asset). If you leave the page and come back, the draft is
+kept until you save or cancel.
 
 ## Date ranges — one calendar field, used everywhere
 

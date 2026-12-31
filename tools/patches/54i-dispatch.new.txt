@@ -1,0 +1,2 @@
+      else if(act.indexOf('schu-')===0) handleSchuAct(el);
+      else if(act.indexOf('sch-')===0) handleAdAct(el);

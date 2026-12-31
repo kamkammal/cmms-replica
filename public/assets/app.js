@@ -4,7 +4,7 @@
    tools/build-app.mjs. Do not edit by hand: edit the patch files in
    tools/patches/ and re-run the build.
 
-   Patches applied: 174
+   Patches applied: 184
    · cloud layer
    · server auth
    · sign-in note
@@ -179,6 +179,16 @@
    · Unscheduled: the Assets list is not the Unscheduled page
    · Unscheduled: the route
    · Unscheduled: no Status chip
+   · Assets toolbar: the bulk status button moves into the row
+   · Assets toolbar: no bulk bar under the register
+   · Assets toolbar: No Schedule, the bulk button, Add Schedules, then Filter
+   · Assets toolbar: the buttons follow the selection
+   · Unscheduled: Add Schedules opens its page
+   · Unscheduled: a one-time type is not a schedule
+   · Unscheduled: the Add Schedules route
+   · Schedule: one PM generator for the page and the bulk save
+   · Schedule: the dispatcher knows the bulk save buttons
+   · Schedule: the bulk page keeps its draft across a re-render
    ============================================================ */
 /* ============================================================
    M-CUBE CMMS — clickable mockup built from the CMMS manuals
@@ -4541,26 +4551,36 @@ function schActions(a, extra){
 function schPmGenerated(no, type){
   return PM_ROWS.some(p=>p.asset===no && p.sched===type && p.src==='forecast');
 }
-function schGenPm(no, type){
-  if(fcAssetStatus(no) !== 'Active'){
-    toast('This asset is In-Active — its schedule does not generate PMs');
-    return;
-  }
+/* the one generator: it raises the PM a written schedule is owed and says why not when
+   it cannot — the asset schedule page and the bulk save both come through here */
+function schGenPmMake(no, type){
+  if(fcAssetStatus(no) !== 'Active') return {ok:false, why:'asset In-Active'};
   const it = (SCH_DATA[no] || []).find(x=>x.k===type);
   /* a backdated asset is caught up on what it already missed, so the PM is planned on
      the last maintenance date rather than the next one */
   const plan = (it && (it.last || it.next)) || '';
-  if(!it || !plan){ toast('Set the last maintenance date first'); return; }
+  if(!it || !plan) return {ok:false, why:'no maintenance date'};
   fcSyncAsset(no);
   const row = FC_ROWS.find(x=>x.asset===no && x.type===type);
-  if(!row){ toast('Nothing to generate for ' + type); return; }
+  if(!row) return {ok:false, why:'nothing to generate'};
   const r = Object.assign({}, row, {nextISO: plan});
-  if(fcPmExists(r)){ toast('A PM for this cycle is already in the list'); renderKeepScroll(); return; }
+  if(fcPmExists(r)) return {ok:false, why:'already in the list', pm:(fcPmAt(no, type, plan)||{})};
   const pm = fcPmFromRow(r);
   PM_ROWS.unshift(pm); pmOrderInsert(pm.no);
   try{ storeSoon(); }catch(err){}
+  return {ok:true, pm:pm, plan:plan};
+}
+function schGenPm(no, type){
+  const res = schGenPmMake(no, type);
   renderKeepScroll();
-  toast('PM ' + pm.no + ' generated for ' + type + ' · planned ' + schDmy(plan));
+  if(!res.ok){
+    toast(res.why === 'asset In-Active' ? 'This asset is In-Active — its schedule does not generate PMs'
+      : res.why === 'no maintenance date' ? 'Set the last maintenance date first'
+      : res.why === 'already in the list' ? 'A PM for this cycle is already in the list'
+      : 'Nothing to generate for ' + type);
+    return;
+  }
+  toast('PM ' + res.pm.no + ' generated for ' + type + ' · planned ' + schDmy(res.plan));
 }
 function schViewCard(it, no){
   const t = schType(it.k);
@@ -7900,7 +7920,6 @@ function alTableHtml(){
       ${showStatus?`<td><span class="al-status ${r.st==='ACTIVE'?'on':'off'}">${esc(r.st)}</span></td>`:''}
     </tr>`).join('') : `<tr><td colspan="${showStatus?10:9}"><div class="empty">No asset matches these filters.</div></td></tr>`}
     </tbody></table></div>
-    ${alBulkHtml()}
     <div class="al-foot pm-foot">
       <div>Showing ${rows.length?start+1:0} to ${Math.min(start+ALV.size, rows.length)} of ${rows.length.toLocaleString('en-US')} entries</div>
       <div class="al-pg pg pm-pg">${alPager(pages)}</div>
@@ -7908,25 +7927,37 @@ function alTableHtml(){
 }
 /* the All list has no bulk status button — the Active / Inactive views do */
 function alBulkTarget(){
-  if(AL_UNSCHED) return 'In-Active';      /* the Unscheduled page deactivates with the same button */
+  if(AL_UNSCHED) return '';               /* the Unscheduled page has no bulk status */
   const view = ALV.tab;
   if(!view || view === 'all') return '';
   return view === 'inactive' ? 'Active' : 'In-Active';      /* flip towards the other list */
 }
+/* the bulk status button lives in the toolbar row, beside Filter — not in a bar under
+   the register, where nothing else was */
 function alBulkHtml(){
   const to = alBulkTarget();
   if(!to) return '';
   const n = ALV.sel.size;
   const on = to === 'Active';
-  const unsched = (!AL_UNSCHED && ALV.tab === 'active')
-    ? `<a class="btn al-bulk-nosched" href="#/assets/unscheduled">${icon('cal','i')}No Schedule
-         <b>${alUnschedCount()}</b></a>` : '';
-  return `<div class="al-bulk">
-    <button class="btn ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"${n?'':' disabled'}>
-      ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>
-    ${unsched}
-    <span class="al-bulk-t">${n ? n + ' asset(s) selected' : 'Select one or more assets to change their status'}</span>
-  </div>`;
+  return `<button class="btn btn-sm ${on?'al-bulk-on':'al-bulk-off'}" data-act="al-bulk" data-st="${esc(to)}"
+      title="${n ? 'Set the selected asset(s) to ' + to : 'Select one or more assets to change their status'}">
+      ${icon(on?'play':'pause','i')}Bulk ${on?'Active':'Inactive'}</button>`;
+}
+/* No Schedule counts the Active assets with no schedule, and opens the page that lists
+   them. It is a toolbar button, so it is drawn like Filter and the other small buttons. */
+function alNoSchedHtml(){
+  if(AL_UNSCHED || ALV.tab !== 'active') return '';
+  const n = alUnschedCount();
+  return `<a class="btn btn-sm al-bulk-nosched" href="#/assets/unscheduled"
+      title="${n} active asset(s) have no schedule">${icon('cal','i')}No Schedule <b>${n}</b></a>`;
+}
+/* the same row on the Unscheduled page: Add Schedules sits beside Filter */
+function alAddSchedHtml(){
+  if(!AL_UNSCHED) return '';
+  const n = ALV.sel.size;
+  return `<button class="btn btn-sm btn-primary" data-act="al-addsched"
+      title="${n ? 'Add schedules to the ' + n + ' selected asset(s)' : 'Select one or more assets first'}">
+      ${icon('plus','i')}Add Schedules</button>`;
 }
 function alPageBody(){
   return `<div class="card" id="alWrap">
@@ -7946,9 +7977,11 @@ function alPageBody(){
         </div>
       </div>
       <div class="al-right">
-        <button class="btn btn-sm${alFilterOn()?' pm-filter has':''}" data-act="al-filter">${icon('filter','i')}Filter${alFilterOn()?'<span class="pm-fdot"></span>':''}</button>
-        ${AL_UNSCHED ? '' : `<button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
+        ${alNoSchedHtml()}
+        ${alBulkHtml()}
+        ${AL_UNSCHED ? alAddSchedHtml() : `<button class="btn btn-sm" disabled aria-disabled="true">${icon('qr','i')}Generate QR Code</button>
         ${ieWrapHtml()}`}
+        <button class="btn btn-sm${alFilterOn()?' pm-filter has':''}" data-act="al-filter">${icon('filter','i')}Filter${alFilterOn()?'<span class="pm-fdot"></span>':''}</button>
       </div>
     </div>
     ${alChips()}
@@ -7969,13 +8002,15 @@ function alPageBody(){
 function refreshAl(){ const w = document.getElementById('alWrap'); if(w) w.outerHTML = alPageBody(); }
 /* keep the bar and the header box in step while a selection is being built */
 function alSyncBulk(){
-  const bar = document.querySelector('.al-bulk');
-  if(bar){
-    const n = ALV.sel.size;
-    const b = bar.querySelector('[data-act="al-bulk"]');
-    if(b) b.disabled = !n;
-    const t = bar.querySelector('.al-bulk-t');
-    if(t) t.textContent = n ? n + ' asset(s) selected' : 'Select one or more assets to change their status';
+  const n = ALV.sel.size;
+  const bulkBtn = document.querySelector('[data-act="al-bulk"]');
+  if(bulkBtn){
+    bulkBtn.title = n ? 'Set the selected asset(s) to ' + bulkBtn.dataset.st
+                      : 'Select one or more assets to change their status';
+  }
+  const addBtn = document.querySelector('[data-act="al-addsched"]');
+  if(addBtn){
+    addBtn.title = n ? 'Add schedules to the ' + n + ' selected asset(s)' : 'Select one or more assets first';
   }
   const head = document.querySelector('[data-act="al-check-all"]');
   if(head){
@@ -8006,6 +8041,11 @@ function handleAlAct(el){
       break;
     }
     case 'al-apply': { alApplyFilter(); break; }
+    case 'al-addsched': {
+      if(!ALV.sel.size){ toast('Select at least one asset first'); break; }
+      location.hash = '#/assets/unscheduled/add';
+      break;
+    }
     case 'al-check': {
       if(el.checked) ALV.sel.add(el.dataset.no); else ALV.sel.delete(el.dataset.no);
       alSyncBulk(); break;
@@ -12270,6 +12310,7 @@ function resolveRoute(r){
     ? ()=>woDetail(r.sec)
     : ()=>notFoundCard('Work order '+(r.sec||'')+' not found','#/dashboard/wos','Back to work orders');
   if(r.mod==='assets' && r.sec==='edit' && r.param) return ()=>assetEditPage(decodeSeg(r.param));
+  if(r.mod==='assets' && r.sec==='unscheduled' && r.param==='add') return ()=>unscheduledAddPage();
   if(r.mod==='asset' && r.param==='schedule' && r.param2==='edit') return ()=>assetScheduleEdit(decodeSeg(r.sec) || ASSETS[0].no);
   if(r.mod==='asset' && r.param==='schedule') return ()=>assetSchedule(decodeSeg(r.sec) || ASSETS[0].no);
   if(r.mod==='asset' && r.param==='logs') return ()=>assetLogs(decodeSeg(r.sec) || ASSETS[0].no);
@@ -12328,7 +12369,10 @@ function render(){
   if(!(r.mod==='preventive' && r.sec==='report' && r.param2==='confirm')) { PC.no = null; closePcModal(); }
   if(!(r.mod==='assets' && r.sec==='edit' && r.param)) anLeaveEdit();
   if(r.mod==='assets' && r.sec==='new') anEnterNew(); else AN_NEW = false;
-  if(!(r.mod==='asset' && r.param==='schedule' && r.param2==='edit')) schLeave();
+  /* the two schedule editors own the draft: it survives a re-render of their own page */
+  const schDraftRoute = (r.mod==='asset' && r.param==='schedule' && r.param2==='edit')
+    || (r.mod==='assets' && r.sec==='unscheduled' && r.param==='add');
+  if(!schDraftRoute) schLeave();
   closeSignReminder();
   npmEnterRoute(r);
   if(r.mod==='settings'){
@@ -13081,6 +13125,7 @@ async function handleActionCore(el){
       else if(act.indexOf('ier-')===0) handleIerAct(el);
       else if(act.indexOf('dtl-')===0) handleAdAct(el);
       else if(act.indexOf('maint-')===0) handleAdAct(el);
+      else if(act.indexOf('schu-')===0) handleSchuAct(el);
       else if(act.indexOf('sch-')===0) handleAdAct(el);
       else if(act.indexOf('alog-')===0) handleAdAct(el);
       else if(act==='an-add') anAddAsset();
@@ -16976,8 +17021,13 @@ function npmSchedHint(){
 /* an asset is scheduled when either source holds a schedule for it: the asset's own
    Schedule tab, or the schedules the Forecast / Schedule list reads */
 function alHasSched(no){
-  if(typeof schCount === 'function' && schCount(no) > 0) return true;
-  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : []).some(s=>s.asset === no);
+  /* a one-time type is not a schedule — it generates one work order and stops, so an
+     asset whose only job is one time still counts as having no schedule */
+  const live = (typeof SCH_DATA !== 'undefined' ? (SCH_DATA[no] || []) : [])
+    .filter(x=>!schIsOnce(x.k));
+  if(live.length) return true;
+  return (typeof SCHEDULES !== 'undefined' ? SCHEDULES : [])
+    .some(s=>s.asset === no && !schIsOnce(s.freq));
 }
 /* a one-time schedule is finished once its work order is raised: the forecast row and the
    asset's schedule item both go, so nothing further is generated for that type */
@@ -17001,4 +17051,120 @@ function unscheduledPage(){
   return pageHead({crumb:['Assets','Unscheduled'], title:'Unscheduled',
     sub:'Active assets that have no maintenance schedule',
     body: alPageBody()});
+}
+
+/* ============================================================
+   Round 54 — Assets > Unscheduled > Add Schedules.
+   One schedule form for many assets: the same type picker, the same panels and the
+   same draft as Assets > <asset> > Schedule > Edit, saved onto every asset selected
+   on the Unscheduled page — with or without generating their PMs.
+   ============================================================ */
+
+/* the assets ticked on the Unscheduled page are the ones this page works on */
+function alUnschedSelected(){ return [...ALV.sel].filter(Boolean); }
+
+/* the draft belongs to the page, not to an asset: it survives a re-render, and it is
+   thrown away when the selection changes */
+function schEnterBulk(key){
+  if(SCHD.no === key) return;
+  SCHD.no = key;
+  SCHD.items = [];
+}
+
+/* write the draft onto one asset: the same type replaces, a new type is added, so a
+   schedule that is already on the asset is never doubled */
+function schMergeAsset(no, items){
+  const cur = (SCH_DATA[no] || []).slice();
+  const lines = [];
+  items.forEach(it=>{
+    const copy = Object.assign({}, it, {tasks:(it.tasks||[]).map(k=>Object.assign({}, k))});
+    const i = cur.findIndex(x=>x.k === copy.k);
+    if(i >= 0) cur[i] = copy;
+    else { cur.push(copy); lines.push('Added the Maintenance schedule: ' + copy.k); }
+  });
+  SCH_DATA[no] = cur;
+  alogAdd(no, 'Updated the asset maintenance schedule', lines.join('; ') || 'No schedule changed');
+  alTouch(no);
+  return (typeof fcSyncAsset === 'function') ? fcSyncAsset(no) : {added:0, updated:0, removed:0};
+}
+
+/* Save Schedules / Save & Generate PM */
+function schuCommit(gen){
+  const nos = alUnschedSelected();
+  if(!nos.length){ toast('Select at least one asset on the Unscheduled page first'); return; }
+  if(!SCHD.items.length){ toast('Pick at least one schedule type to add first'); return; }
+  const bad = SCHD.items.find(it=>!it.last);
+  if(bad){ toast('Set the last maintenance date for the ' + bad.k + ' schedule'); return; }
+  let done = 0, pms = 0, skipped = 0;
+  nos.forEach(no=>{
+    schMergeAsset(no, SCHD.items);
+    done++;
+    if(gen) SCHD.items.forEach(it=>{
+      const res = schGenPmMake(no, it.k);
+      if(res.ok) pms++; else skipped++;
+    });
+  });
+  try{ storeSoon(); }catch(err){}
+  const kinds = SCHD.items.map(it=>it.k).join(', ');
+  renderKeepScroll();
+  toast((gen ? done + ' asset(s) scheduled · ' + pms + ' PM(s) generated'
+             : done + ' asset(s) scheduled')
+        + ' — ' + kinds + (gen && skipped ? ' · ' + skipped + ' skipped' : ''));
+}
+function handleSchuAct(el){
+  switch(el.dataset.act){
+    case 'schu-save': schuCommit(false); break;
+    case 'schu-savegen': schuCommit(true); break;
+    default: break;
+  }
+}
+
+/* ---------- the page ---------- */
+function unscheduledAddPage(){
+  AL_UNSCHED = true;
+  const nos = alUnschedSelected();
+  schEnterBulk('bulk:' + nos.join('|'));
+  const items = SCHD.items;
+  const ready = nos.length > 0;
+  const save = `<button class="btn btn-primary btn-sm" data-act="schu-save"${ready?'':' disabled'}
+      title="Write these schedules onto every asset selected">${icon('check','i')}Save Schedules</button>`;
+  const saveGen = `<button class="btn btn-sm schu-gen" data-act="schu-savegen"${ready?'':' disabled'}
+      title="Write these schedules and raise the PMs they are owed">${icon('cal','i')}Save &amp; Generate PM</button>`;
+  const chips = ready
+    ? nos.map(no=>{
+        const a = (typeof assetOf === 'function') ? assetOf(no) : null;
+        const nm = (a && a.name && a.name !== no) ? a.name : '';
+        return `<span class="as-chip">${esc(no)}${nm?` <span style="opacity:.72;font-weight:600">— ${esc(nm)}</span>`:''}</span>`;
+      }).join('')
+    : '';
+  const picker = `<select class="inp" data-sch-add style="height:34px">
+      <option value="">Select schedule types to add or edit</option>
+      ${schTypeList().map(t=>`<option value="${esc(t.l)}" ${items.some(it=>it.k===t.l)?'disabled':''}>${esc(t.l)} — ${esc(t.s)}${items.some(it=>it.k===t.l)?' (added)':''}</option>`).join('')}
+    </select>`;
+  return `<div class="page">
+    <div class="crumb" style="gap:2px">${crumbHtml([['Home', CRUMB_HOME], ['Assets','#/assets/list'],
+      ['Unscheduled','#/assets/unscheduled'], ['Add Schedules', null]])}</div>
+    <div class="page-head"><div><h1>Add Schedules</h1>
+      <p>Add maintenance schedules to the assets you selected on the Unscheduled page.</p></div>
+      <div class="head-actions"></div></div>
+    <div class="card">
+      <div class="card-h"><h3>${icon('box','i')}Assets Selected</h3>
+        <div class="right"><span class="muted" style="font-size:11.5px">${nos.length} asset${nos.length===1?'':'s'} selected</span></div></div>
+      ${ready ? `<div class="card-b"><div class="as-chips" style="margin-bottom:0">${chips}</div></div>`
+              : `<div class="card-b"><div class="empty">No asset is selected.
+                   <br><br><a class="btn btn-sm btn-primary" href="#/assets/unscheduled">${icon('arrow','i')}Back to Unscheduled</a>
+                 </div></div>`}
+    </div>
+    ${ready
+      ? `<div class="card as-card">
+           <label class="as-lab">Add schedule type</label>
+           ${items.length ? `<div class="as-chips">${items.map(it=>`<span class="as-chip">${esc(schLabel(it))}
+                <button data-act="sch-rmtype" data-k="${esc(it.k)}" title="Remove ${esc(it.k)}">&times;</button></span>`).join('')}</div>` : ''}
+           ${picker}
+           <div class="as-hint">Select schedule types above to configure each type — the same schedules are written to every asset selected.</div>
+           ${items.length ? `<div class="as-pgrid">${items.map(schPanel).join('')}</div>` : ''}
+         </div>
+         <div class="as-savebar">${save}${saveGen}</div>`
+      : ''}
+  </div>`;
 }

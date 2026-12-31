@@ -1,0 +1,4 @@
+  /* the two schedule editors own the draft: it survives a re-render of their own page */
+  const schDraftRoute = (r.mod==='asset' && r.param==='schedule' && r.param2==='edit')
+    || (r.mod==='assets' && r.sec==='unscheduled' && r.param==='add');
+  if(!schDraftRoute) schLeave();
